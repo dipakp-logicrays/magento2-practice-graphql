@@ -1,0 +1,15 @@
+<?xml version="1.0" ?>
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+	<table name="mage_practicegraphql_faq" resource="default" engine="innodb" comment="mage_practicegraphql_faq Table">
+		<column xsi:type="int" name="faq_id" padding="10" unsigned="true" nullable="false" identity="true" comment="Entity Id"/>
+		<constraint xsi:type="primary" referenceId="PRIMARY">
+			<column name="faq_id"/>
+		</constraint>
+		<column name="title" nullable="false" xsi:type="text" comment="FAQ Title "/>
+		<column name="question" nullable="false" xsi:type="text" comment="FAQ Question"/>
+		<column name="answer" nullable="true" xsi:type="text" comment="FAQ Answer"/>
+		<column name="category" nullable="false" xsi:type="varchar" length="255" comment="FAQ Category" default="general"/>
+		<column name="sort_order" nullable="true" xsi:type="int" padding="10" unsigned="true" default="0" comment="Display Order"/>
+		<column name="is_active" nullable="true" xsi:type="smallint" padding="5" unsigned="true" default="1" comment="Is FAQ Active"/>
+	</table>
+</schema>

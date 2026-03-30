@@ -1,0 +1,1640 @@
+# Mage_PracticeGraphql - GraphQL API Guide
+
+## Learning Path
+
+Follow these steps in order for the best learning experience:
+
+| Step | Topic                  | Level        | Section  |
+|------|------------------------|-------------|----------|
+| 1    | Endpoint & Headers     | Beginner    | Setup    |
+| 2    | Enums                  | Beginner    | Schema   |
+| 3    | Simple Query (getFaq)  | Beginner    | Query    |
+| 4    | List Query (getFaqList)| Beginner    | Query    |
+| 5    | Mutations (Create/Update/Delete) | Beginner | Mutation |
+| 6    | Aliases                | Intermediate | Query   |
+| 7    | Fragments              | Intermediate | Query   |
+| 8    | Inline Fragments       | Intermediate | Query   |
+| 9    | Variables              | Intermediate | Query   |
+| 10   | Search/Keyword Query   | Intermediate | Query  |
+| 11   | Extending Core Schema (StoreConfig) | Intermediate | Schema |
+| 12   | Directives (@include/@skip) | Advanced | Query |
+| 13   | Operation Names        | Advanced    | Query    |
+| 14   | Combining Everything   | Advanced    | Query    |
+
+> Start from Step 1 and work your way down. Each step builds on the previous one.
+
+---
+
+# STEP 1: ENDPOINT & HEADERS (Setup)
+
+## Endpoint
+
+```
+POST https://your-magento-domain.com/graphql
+```
+
+## Headers
+
+| Header         | Value              | Required |
+|----------------|--------------------|----------|
+| Content-Type   | application/json   | Yes      |
+| Store          | default            | No (optional, for multi-store) |
+
+> **Note:** The FAQ queries and mutations in this module do not require customer authentication.
+> If you want to restrict mutations to logged-in customers, you would add an `Authorization` header:
+> `Authorization: Bearer <customer_token>`
+
+---
+
+---
+
+# STEP 2: ENUMS (Schema Basics)
+
+## Available Enums
+
+### FaqCategoryEnum
+Allowed category values:
+```
+shipping | returns | payment | account | products | support | loyalty | general | legal | technical
+```
+
+### FaqSortFieldEnum
+Fields you can sort by:
+```
+faq_id | title | category | sort_order | is_active
+```
+
+### SortOrderEnum
+Sort direction:
+```
+ASC | DESC
+```
+
+---
+
+# QUERIES (Read Data)
+
+---
+
+## 1. getFaq - Get Single FAQ by ID
+
+Returns a single FAQ item by its ID.
+
+### Request
+
+```
+POST /graphql
+Content-Type: application/json
+```
+
+### GraphQL Query
+
+```graphql
+{
+  getFaq(id: 1) {
+    faq_id
+    title
+    question
+    answer
+    category
+    sort_order
+    is_active
+  }
+}
+```
+
+### cURL Example
+
+```bash
+curl -X POST https://your-magento-domain.com/graphql \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "{ getFaq(id: 1) { faq_id title question answer category sort_order is_active } }"
+  }'
+```
+
+### Response
+
+```json
+{
+  "data": {
+    "getFaq": {
+      "faq_id": 1,
+      "title": "Shipping Policy",
+      "question": "What are the shipping options?",
+      "answer": "We offer Standard (5-7 days), Express (2-3 days), and Overnight shipping.",
+      "category": "shipping",
+      "sort_order": 1,
+      "is_active": true
+    }
+  }
+}
+```
+
+### Error Response (FAQ not found)
+
+```json
+{
+  "errors": [
+    {
+      "message": "FAQ with ID \"999\" does not exist.",
+      "category": "graphql-no-such-entity"
+    }
+  ]
+}
+```
+
+### Error Response (FAQ is inactive)
+
+> **Note:** `getFaq` only returns active FAQs. If a FAQ exists but `is_active = false`, you get this error:
+
+```json
+{
+  "errors": [
+    {
+      "message": "FAQ with ID \"5\" is not available.",
+      "category": "graphql-no-such-entity"
+    }
+  ]
+}
+```
+
+---
+
+## 2. getFaqList - Get FAQ List (with Filters, Pagination, Sorting)
+
+Returns a paginated list of FAQs with optional filters and sorting.
+
+### Arguments
+
+| Argument    | Type              | Default      | Description              |
+|-------------|-------------------|--------------|--------------------------|
+| category    | FaqCategoryEnum   | (none)       | Filter by category       |
+| is_active   | Boolean           | true         | Filter by active status. Default returns only active FAQs. Pass `false` to get inactive FAQs. |
+| search      | String            | (none)       | Search keyword to filter FAQs by title |
+| pageSize    | Int               | 10           | Items per page           |
+| currentPage | Int               | 1            | Page number              |
+| sortField   | FaqSortFieldEnum  | sort_order   | Field to sort by         |
+| sortOrder   | SortOrderEnum     | ASC          | Sort direction           |
+
+### Example 1: Get All FAQs (Default)
+
+```graphql
+{
+  getFaqList {
+    items {
+      faq_id
+      title
+      question
+      answer
+      category
+      sort_order
+      is_active
+    }
+    total_count
+    page_info {
+      page_size
+      current_page
+      total_pages
+    }
+  }
+}
+```
+
+### Example 2: Filter by Category
+
+```graphql
+{
+  getFaqList(category: shipping) {
+    items {
+      faq_id
+      title
+      question
+      answer
+    }
+    total_count
+  }
+}
+```
+
+### Example 3: Filter Active FAQs + Pagination
+
+```graphql
+{
+  getFaqList(is_active: true, pageSize: 5, currentPage: 2) {
+    items {
+      faq_id
+      title
+      category
+    }
+    total_count
+    page_info {
+      page_size
+      current_page
+      total_pages
+    }
+  }
+}
+```
+
+### Example 4: Sort by Title Descending
+
+```graphql
+{
+  getFaqList(sortField: title, sortOrder: DESC, pageSize: 5) {
+    items {
+      faq_id
+      title
+      category
+    }
+    total_count
+  }
+}
+```
+
+### Example 5: Filter by Category + Sort + Pagination
+
+```graphql
+{
+  getFaqList(
+    category: payment
+    is_active: true
+    sortField: sort_order
+    sortOrder: ASC
+    pageSize: 3
+    currentPage: 1
+  ) {
+    items {
+      faq_id
+      title
+      question
+      answer
+    }
+    total_count
+    page_info {
+      page_size
+      current_page
+      total_pages
+    }
+  }
+}
+```
+
+### Example 6: Get Inactive FAQs
+
+By default, `getFaqList` returns **only active FAQs**. To get inactive FAQs, pass `is_active: false`:
+
+```graphql
+{
+  getFaqList(is_active: false) {
+    items {
+      faq_id
+      title
+      is_active
+    }
+    total_count
+  }
+}
+```
+
+### Example 7: Search FAQs by Keyword
+
+```graphql
+{
+  getFaqList(search: "shipping") {
+    items {
+      faq_id
+      title
+      question
+      answer
+    }
+    total_count
+  }
+}
+```
+
+### Example 8: Search + Category + Pagination
+
+```graphql
+{
+  getFaqList(search: "how", category: account, pageSize: 5) {
+    items {
+      faq_id
+      title
+      question
+    }
+    total_count
+    page_info {
+      page_size
+      current_page
+      total_pages
+    }
+  }
+}
+```
+
+### cURL Example
+
+```bash
+curl -X POST https://your-magento-domain.com/graphql \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "{ getFaqList(category: shipping, is_active: true, pageSize: 5) { items { faq_id title question answer } total_count page_info { page_size current_page total_pages } } }"
+  }'
+```
+
+### Response
+
+```json
+{
+  "data": {
+    "getFaqList": {
+      "items": [
+        {
+          "faq_id": 1,
+          "title": "Shipping Policy",
+          "question": "What are the shipping options?",
+          "answer": "We offer Standard (5-7 days), Express (2-3 days), and Overnight shipping."
+        },
+        {
+          "faq_id": 2,
+          "title": "Free Shipping",
+          "question": "Do you offer free shipping?",
+          "answer": "Yes, free shipping is available on orders over $50."
+        }
+      ],
+      "total_count": 5,
+      "page_info": {
+        "page_size": 5,
+        "current_page": 1,
+        "total_pages": 1
+      }
+    }
+  }
+}
+```
+
+---
+
+# MUTATIONS (Create / Update / Delete Data)
+
+---
+
+## 3. createFaq - Create a New FAQ
+
+### Required Fields
+
+| Field    | Type             | Required |
+|----------|------------------|----------|
+| title    | String!          | Yes      |
+| question | String!          | Yes      |
+| answer   | String!          | Yes      |
+| category | FaqCategoryEnum! | Yes      |
+
+### Optional Fields
+
+| Field      | Type    | Default |
+|------------|---------|---------|
+| sort_order | Int     | 0       |
+| is_active  | Boolean | true    |
+
+### Example 1: Create with Required Fields Only
+
+```graphql
+mutation {
+  createFaq(input: {
+    title: "Bulk Orders"
+    question: "Do you accept bulk orders?"
+    answer: "Yes, we offer special pricing for orders of 100+ units. Contact sales@example.com."
+    category: general
+  }) {
+    faq {
+      faq_id
+      title
+      question
+      answer
+      category
+      sort_order
+      is_active
+    }
+    message
+  }
+}
+```
+
+### Example 2: Create with All Fields
+
+```graphql
+mutation {
+  createFaq(input: {
+    title: "Same Day Delivery"
+    question: "Is same day delivery available?"
+    answer: "Same day delivery is available in select metro areas for orders placed before 12 PM."
+    category: shipping
+    sort_order: 6
+    is_active: true
+  }) {
+    faq {
+      faq_id
+      title
+      category
+      sort_order
+      is_active
+    }
+    message
+  }
+}
+```
+
+### cURL Example
+
+```bash
+curl -X POST https://your-magento-domain.com/graphql \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "mutation { createFaq(input: { title: \"Bulk Orders\", question: \"Do you accept bulk orders?\", answer: \"Yes, contact sales.\", category: general }) { faq { faq_id title } message } }"
+  }'
+```
+
+### Response
+
+```json
+{
+  "data": {
+    "createFaq": {
+      "faq": {
+        "faq_id": 51,
+        "title": "Bulk Orders",
+        "question": "Do you accept bulk orders?",
+        "answer": "Yes, we offer special pricing for orders of 100+ units. Contact sales@example.com.",
+        "category": "general",
+        "sort_order": 0,
+        "is_active": true
+      },
+      "message": "FAQ created successfully."
+    }
+  }
+}
+```
+
+### Validation Error (Missing Required Field)
+
+```graphql
+mutation {
+  createFaq(input: {
+    title: "Test"
+    question: ""
+    answer: "Some answer"
+    category: general
+  }) {
+    faq { faq_id }
+    message
+  }
+}
+```
+
+```json
+{
+  "errors": [
+    {
+      "message": "FAQ \"question\" is required.",
+      "category": "graphql-input"
+    }
+  ]
+}
+```
+
+### Validation Error (Invalid Category)
+
+```graphql
+mutation {
+  createFaq(input: {
+    title: "Test"
+    question: "Test?"
+    answer: "Test answer"
+    category: invalid_category
+  }) {
+    faq { faq_id }
+  }
+}
+```
+
+GraphQL will automatically reject this because `invalid_category` is not a valid `FaqCategoryEnum` value.
+
+---
+
+## 4. updateFaq - Update an Existing FAQ
+
+All input fields are optional. Only the fields you provide will be updated (partial update).
+
+### Example 1: Update Title and Answer
+
+```graphql
+mutation {
+  updateFaq(
+    id: 1
+    input: {
+      title: "Updated Shipping Policy"
+      answer: "We now offer Standard (5-7 days), Express (2-3 days), Overnight, and Same Day shipping."
+    }
+  ) {
+    faq {
+      faq_id
+      title
+      question
+      answer
+      category
+      sort_order
+      is_active
+    }
+    message
+  }
+}
+```
+
+### Example 2: Deactivate a FAQ
+
+```graphql
+mutation {
+  updateFaq(
+    id: 5
+    input: {
+      is_active: false
+    }
+  ) {
+    faq {
+      faq_id
+      title
+      is_active
+    }
+    message
+  }
+}
+```
+
+### Example 3: Change Category and Sort Order
+
+```graphql
+mutation {
+  updateFaq(
+    id: 10
+    input: {
+      category: support
+      sort_order: 99
+    }
+  ) {
+    faq {
+      faq_id
+      title
+      category
+      sort_order
+    }
+    message
+  }
+}
+```
+
+### cURL Example
+
+```bash
+curl -X POST https://your-magento-domain.com/graphql \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "mutation { updateFaq(id: 1, input: { title: \"Updated Title\" }) { faq { faq_id title } message } }"
+  }'
+```
+
+### Response
+
+```json
+{
+  "data": {
+    "updateFaq": {
+      "faq": {
+        "faq_id": 1,
+        "title": "Updated Shipping Policy",
+        "question": "What are the shipping options?",
+        "answer": "We now offer Standard (5-7 days), Express (2-3 days), Overnight, and Same Day shipping.",
+        "category": "shipping",
+        "sort_order": 1,
+        "is_active": true
+      },
+      "message": "FAQ updated successfully."
+    }
+  }
+}
+```
+
+### Error Response (FAQ Not Found)
+
+```json
+{
+  "errors": [
+    {
+      "message": "FAQ with ID \"999\" does not exist.",
+      "category": "graphql-no-such-entity"
+    }
+  ]
+}
+```
+
+---
+
+## 5. deleteFaq - Delete a FAQ by ID
+
+### Example
+
+```graphql
+mutation {
+  deleteFaq(id: 51) {
+    success
+    message
+  }
+}
+```
+
+### cURL Example
+
+```bash
+curl -X POST https://your-magento-domain.com/graphql \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "mutation { deleteFaq(id: 51) { success message } }"
+  }'
+```
+
+### Success Response
+
+```json
+{
+  "data": {
+    "deleteFaq": {
+      "success": true,
+      "message": "FAQ with ID \"51\" deleted successfully."
+    }
+  }
+}
+```
+
+### Error Response (FAQ Not Found)
+
+```json
+{
+  "errors": [
+    {
+      "message": "FAQ with ID \"999\" does not exist.",
+      "category": "graphql-no-such-entity"
+    }
+  ]
+}
+```
+
+---
+
+# TESTING WITH POSTMAN
+
+## Setup
+
+1. Open Postman
+2. Create a new request
+3. Set method to **POST**
+4. Set URL to `https://your-magento-domain.com/graphql`
+5. Go to **Headers** tab and add:
+   - `Content-Type`: `application/json`
+6. Go to **Body** tab:
+   - Select **raw**
+   - Select **JSON** from dropdown
+7. Paste request body like:
+
+```json
+{
+  "query": "{ getFaq(id: 1) { faq_id title question answer category } }"
+}
+```
+
+For mutations:
+
+```json
+{
+  "query": "mutation { createFaq(input: { title: \"New FAQ\", question: \"How?\", answer: \"Like this.\", category: general }) { faq { faq_id title } message } }"
+}
+```
+
+---
+
+# STEP 10: SEARCH/KEYWORD QUERY
+
+---
+
+## Search FAQs by Keyword
+
+The `getFaqList` query supports a `search` argument that searches FAQs by title.
+
+### Example 1: Basic Search
+
+```graphql
+{
+  getFaqList(search: "shipping") {
+    items {
+      faq_id
+      title
+      question
+      answer
+      category
+    }
+    total_count
+  }
+}
+```
+
+### Example 2: Search + Category Filter
+
+```graphql
+{
+  getFaqList(search: "free", category: shipping) {
+    items {
+      faq_id
+      title
+      question
+    }
+    total_count
+  }
+}
+```
+
+### Example 3: Search + Pagination
+
+```graphql
+{
+  getFaqList(search: "how", pageSize: 5, currentPage: 1) {
+    items {
+      faq_id
+      title
+      question
+    }
+    total_count
+    page_info {
+      page_size
+      current_page
+      total_pages
+    }
+  }
+}
+```
+
+### cURL Example
+
+```bash
+curl -X POST https://your-magento-domain.com/graphql \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "{ getFaqList(search: \"shipping\") { items { faq_id title question answer } total_count } }"
+  }'
+```
+
+---
+
+# STEP 11: EXTENDING MAGENTO CORE SCHEMA (StoreConfig)
+
+---
+
+## What is Schema Extension?
+
+One of GraphQL's most powerful features in Magento 2 is the ability to **add custom fields to existing core types** without modifying core files. This is done by simply re-declaring the type in your module's `schema.graphqls`.
+
+## How It Works
+
+Magento's core already defines `StoreConfig` type. In our module, we add new fields to it:
+
+```graphql
+# In our etc/schema.graphqls
+type StoreConfig {
+    faq_enabled: Boolean
+        @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\StoreConfig\\FaqEnabled")
+        @doc(description: "Indicates whether the FAQ feature is enabled")
+    faq_page_title: String
+        @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\StoreConfig\\FaqPageTitle")
+        @doc(description: "The FAQ page title configured in admin")
+}
+```
+
+This does NOT override StoreConfig — it **extends** it with two new fields.
+
+## Admin Configuration
+
+These values are configurable from:
+**Stores > Configuration > Mage Extensions > FAQ Configuration**
+
+| Config Path             | Field          | Default Value                |
+|-------------------------|----------------|------------------------------|
+| `faq/general/enabled`   | Enable FAQ     | No (disabled)                |
+| `faq/general/page_title`| FAQ Page Title | Frequently Asked Questions   |
+
+## Query Example
+
+```graphql
+{
+  storeConfig {
+    faq_enabled
+    faq_page_title
+  }
+}
+```
+
+### Response (when FAQ is enabled)
+
+```json
+{
+  "data": {
+    "storeConfig": {
+      "faq_enabled": true,
+      "faq_page_title": "Frequently Asked Questions"
+    }
+  }
+}
+```
+
+### Response (when FAQ is disabled)
+
+```json
+{
+  "data": {
+    "storeConfig": {
+      "faq_enabled": false,
+      "faq_page_title": "Frequently Asked Questions"
+    }
+  }
+}
+```
+
+## Combine with Other StoreConfig Fields
+
+Since we extended the existing type, our fields appear alongside Magento's built-in fields:
+
+```graphql
+{
+  storeConfig {
+    store_name
+    base_currency_code
+    locale
+    faq_enabled
+    faq_page_title
+  }
+}
+```
+
+## Key Learning Points
+
+| Concept | How We Used It |
+|---|---|
+| **Extending core type** | Re-declared `type StoreConfig` in our schema.graphqls |
+| **Custom resolver** | Each new field has its own resolver that reads from `ScopeConfig` |
+| **System config (system.xml)** | Admin UI to manage the values |
+| **Default config (config.xml)** | Default values when nothing is set in admin |
+| **ACL (acl.xml)** | Permission control for the config section |
+
+> **This is the Magento way** to extend any existing GraphQL type — CmsPage, ProductInterface, Cart, Customer, StoreConfig, etc.
+
+### cURL Example
+
+```bash
+curl -X POST https://your-magento-domain.com/graphql \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "{ storeConfig { store_name faq_enabled faq_page_title } }"
+  }'
+```
+
+---
+
+# STEP 12-14: ADVANCED GRAPHQL CONCEPTS
+
+---
+
+# ADVANCED GRAPHQL CONCEPTS
+
+---
+
+## 6. Aliases - Query Same Field Multiple Times
+
+Aliases let you rename the result of a field. This is useful when you want to call the **same query multiple times** with different arguments in a single request.
+
+### Example 1: Get FAQs from Two Categories at Once
+
+```graphql
+{
+  shippingFaqs: getFaqList(category: shipping) {
+    items {
+      faq_id
+      title
+      question
+    }
+    total_count
+  }
+  paymentFaqs: getFaqList(category: payment) {
+    items {
+      faq_id
+      title
+      question
+    }
+    total_count
+  }
+}
+```
+
+### Response
+
+```json
+{
+  "data": {
+    "shippingFaqs": {
+      "items": [
+        { "faq_id": 1, "title": "Shipping Policy", "question": "What are the shipping options?" }
+      ],
+      "total_count": 5
+    },
+    "paymentFaqs": {
+      "items": [
+        { "faq_id": 11, "title": "Payment Methods", "question": "What payment methods do you accept?" }
+      ],
+      "total_count": 5
+    }
+  }
+}
+```
+
+> **Without aliases this would fail** because you'd have two `getFaqList` keys in the response — aliases solve that conflict.
+
+### Example 2: Get Two FAQs by ID
+
+```graphql
+{
+  firstFaq: getFaq(id: 1) {
+    faq_id
+    title
+    answer
+  }
+  lastFaq: getFaq(id: 50) {
+    faq_id
+    title
+    answer
+  }
+}
+```
+
+---
+
+## 7. Fragments - Reusable Field Sets
+
+Fragments let you define a **reusable set of fields** that you can include in multiple queries. This avoids repeating the same fields again and again.
+
+### Syntax
+
+```graphql
+fragment FragmentName on TypeName {
+  field1
+  field2
+  field3
+}
+```
+
+### Example 1: Using Fragment with Aliases
+
+**Without fragment (repetitive):**
+```graphql
+{
+  shippingFaqs: getFaqList(category: shipping) {
+    items {
+      faq_id
+      title
+      question
+      answer
+      category
+      is_active
+    }
+    total_count
+  }
+  paymentFaqs: getFaqList(category: payment) {
+    items {
+      faq_id
+      title
+      question
+      answer
+      category
+      is_active
+    }
+    total_count
+  }
+}
+```
+
+**With fragment (clean and reusable):**
+```graphql
+{
+  shippingFaqs: getFaqList(category: shipping) {
+    items {
+      ...FaqFields
+    }
+    total_count
+  }
+  paymentFaqs: getFaqList(category: payment) {
+    items {
+      ...FaqFields
+    }
+    total_count
+  }
+}
+
+fragment FaqFields on Faq {
+  faq_id
+  title
+  question
+  answer
+  category
+  is_active
+}
+```
+
+> Both queries produce the **exact same result**, but the fragment version is cleaner and easier to maintain.
+
+### Example 2: Multiple Fragments
+
+You can define multiple fragments for different use cases:
+
+```graphql
+{
+  basicInfo: getFaq(id: 1) {
+    ...FaqBasic
+  }
+  fullInfo: getFaq(id: 2) {
+    ...FaqBasic
+    ...FaqMeta
+  }
+}
+
+fragment FaqBasic on Faq {
+  faq_id
+  title
+  question
+}
+
+fragment FaqMeta on Faq {
+  answer
+  category
+  sort_order
+  is_active
+}
+```
+
+### Response
+
+```json
+{
+  "data": {
+    "basicInfo": {
+      "faq_id": 1,
+      "title": "Shipping Policy",
+      "question": "What are the shipping options?"
+    },
+    "fullInfo": {
+      "faq_id": 2,
+      "title": "Free Shipping",
+      "question": "Do you offer free shipping?",
+      "answer": "Yes, free shipping is available on orders over $50.",
+      "category": "shipping",
+      "sort_order": 2,
+      "is_active": true
+    }
+  }
+}
+```
+
+---
+
+## 8. Inline Fragments
+
+Inline fragments are used when you're working with **interfaces or union types** and need to request fields specific to a particular type. They use the `... on TypeName` syntax directly in the query without defining a separate fragment.
+
+### Syntax
+
+```graphql
+{
+  someQuery {
+    commonField
+    ... on SpecificType {
+      specificField
+    }
+  }
+}
+```
+
+### Magento Example: Product Types
+
+In Magento, `products` returns different product types (Simple, Configurable, etc.) through `ProductInterface`. You use inline fragments to get type-specific fields:
+
+```graphql
+{
+  products(search: "shirt") {
+    items {
+      name
+      sku
+      price_range {
+        minimum_price {
+          final_price {
+            value
+            currency
+          }
+        }
+      }
+      ... on ConfigurableProduct {
+        configurable_options {
+          label
+          values {
+            label
+            value_index
+          }
+        }
+      }
+      ... on BundleProduct {
+        items {
+          title
+          options {
+            label
+            quantity
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+> **When to use:** Inline fragments are essential when a query can return multiple types and you need type-specific fields. For our FAQ module (single type), they're not needed, but they're critical when working with Magento's product GraphQL.
+
+### Inline Fragment vs Named Fragment
+
+```graphql
+# Named Fragment (reusable, defined separately)
+fragment FaqFields on Faq {
+  faq_id
+  title
+}
+
+# Inline Fragment (defined directly in the query)
+{
+  getFaq(id: 1) {
+    ... on Faq {
+      faq_id
+      title
+    }
+  }
+}
+```
+
+Both work, but named fragments are better when you reuse the same fields in multiple places.
+
+---
+
+## 9. Variables - Dynamic Values in Queries
+
+Instead of hardcoding values in your queries, you can use **variables**. This is the recommended approach for production applications.
+
+### Syntax
+
+```graphql
+query QueryName($variableName: Type!) {
+  someQuery(argument: $variableName) {
+    field
+  }
+}
+```
+
+Variables are passed separately as a JSON object.
+
+### Example 1: Get FAQ by Variable ID
+
+**Query:**
+```graphql
+query GetFaqById($faqId: Int!) {
+  getFaq(id: $faqId) {
+    faq_id
+    title
+    question
+    answer
+    category
+  }
+}
+```
+
+**Variables (passed as separate JSON):**
+```json
+{
+  "faqId": 1
+}
+```
+
+### Example 2: Get FAQ List with Variable Filters
+
+**Query:**
+```graphql
+query GetFilteredFaqs(
+  $cat: FaqCategoryEnum
+  $active: Boolean
+  $size: Int = 10
+  $page: Int = 1
+) {
+  getFaqList(
+    category: $cat
+    is_active: $active
+    pageSize: $size
+    currentPage: $page
+  ) {
+    items {
+      faq_id
+      title
+      question
+      category
+    }
+    total_count
+    page_info {
+      page_size
+      current_page
+      total_pages
+    }
+  }
+}
+```
+
+**Variables:**
+```json
+{
+  "cat": "shipping",
+  "active": true,
+  "size": 5,
+  "page": 1
+}
+```
+
+### Example 3: Create FAQ with Variables
+
+**Query:**
+```graphql
+mutation CreateNewFaq($input: CreateFaqInput!) {
+  createFaq(input: $input) {
+    faq {
+      faq_id
+      title
+      category
+    }
+    message
+  }
+}
+```
+
+**Variables:**
+```json
+{
+  "input": {
+    "title": "Weekend Support",
+    "question": "Do you offer weekend support?",
+    "answer": "Yes, limited support is available on weekends via email.",
+    "category": "support",
+    "sort_order": 31,
+    "is_active": true
+  }
+}
+```
+
+### cURL with Variables
+
+```bash
+curl -X POST https://your-magento-domain.com/graphql \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "query GetFaqById($faqId: Int!) { getFaq(id: $faqId) { faq_id title question answer } }",
+    "variables": { "faqId": 1 }
+  }'
+```
+
+### Postman with Variables
+
+In Postman, send this JSON body:
+```json
+{
+  "query": "query GetFaqById($faqId: Int!) { getFaq(id: $faqId) { faq_id title question answer } }",
+  "variables": {
+    "faqId": 1
+  }
+}
+```
+
+> **Why use variables?**
+> - Cleaner, more readable queries
+> - Easy to change values without modifying the query
+> - Required for production frontend apps (React, Vue, etc.)
+> - Prevents GraphQL injection
+
+---
+
+## 10. Directives - Conditional Fields
+
+Directives let you **conditionally include or skip fields** in your query. GraphQL has two built-in directives:
+
+| Directive    | Syntax                        | Meaning                              |
+|-------------|-------------------------------|--------------------------------------|
+| `@include`  | `@include(if: $variable)`      | Include this field **only if** true  |
+| `@skip`     | `@skip(if: $variable)`         | Skip this field **if** true          |
+
+### Example 1: @include - Show Answer Only When Needed
+
+**Query:**
+```graphql
+query GetFaq($faqId: Int!, $showAnswer: Boolean!) {
+  getFaq(id: $faqId) {
+    faq_id
+    title
+    question
+    answer @include(if: $showAnswer)
+    category
+  }
+}
+```
+
+**Variables (with answer):**
+```json
+{
+  "faqId": 1,
+  "showAnswer": true
+}
+```
+
+**Response:**
+```json
+{
+  "data": {
+    "getFaq": {
+      "faq_id": 1,
+      "title": "Shipping Policy",
+      "question": "What are the shipping options?",
+      "answer": "We offer Standard (5-7 days), Express (2-3 days), and Overnight shipping.",
+      "category": "shipping"
+    }
+  }
+}
+```
+
+**Variables (without answer):**
+```json
+{
+  "faqId": 1,
+  "showAnswer": false
+}
+```
+
+**Response:**
+```json
+{
+  "data": {
+    "getFaq": {
+      "faq_id": 1,
+      "title": "Shipping Policy",
+      "question": "What are the shipping options?",
+      "category": "shipping"
+    }
+  }
+}
+```
+
+> Notice: the `answer` field is completely absent from the response when `showAnswer` is `false`.
+
+### Example 2: @skip - Hide Metadata
+
+```graphql
+query GetFaqList($hideMeta: Boolean!) {
+  getFaqList(category: shipping) {
+    items {
+      faq_id
+      title
+      question
+      answer
+      sort_order @skip(if: $hideMeta)
+      is_active @skip(if: $hideMeta)
+      category @skip(if: $hideMeta)
+    }
+    total_count
+  }
+}
+```
+
+**Variables:**
+```json
+{
+  "hideMeta": true
+}
+```
+
+This returns only `faq_id`, `title`, `question`, `answer` — skipping `sort_order`, `is_active`, and `category`.
+
+### Example 3: Combine @include and @skip
+
+```graphql
+query GetFaq($id: Int!, $showAnswer: Boolean!, $hideCategory: Boolean!) {
+  getFaq(id: $id) {
+    faq_id
+    title
+    question
+    answer @include(if: $showAnswer)
+    category @skip(if: $hideCategory)
+    sort_order
+    is_active
+  }
+}
+```
+
+**Variables:**
+```json
+{
+  "id": 1,
+  "showAnswer": true,
+  "hideCategory": true
+}
+```
+
+> **Use case:** Directives are very useful in frontend apps where you toggle field visibility based on user actions (e.g., show/hide answer on click, compact vs detailed view).
+
+---
+
+## 11. Operation Names
+
+Operation names make your queries identifiable and easier to debug. They are **optional but recommended**.
+
+### Syntax
+
+```graphql
+query OperationName {
+  ...
+}
+
+mutation OperationName {
+  ...
+}
+```
+
+### Example: Named vs Unnamed
+
+**Unnamed (works but hard to debug):**
+```graphql
+{
+  getFaq(id: 1) {
+    title
+  }
+}
+```
+
+**Named (recommended):**
+```graphql
+query GetShippingFaq {
+  getFaq(id: 1) {
+    title
+    question
+    answer
+  }
+}
+```
+
+**Named mutation:**
+```graphql
+mutation CreateSupportFaq {
+  createFaq(input: {
+    title: "Phone Support"
+    question: "Can I call you?"
+    answer: "Yes, call 1-800-123-4567."
+    category: support
+  }) {
+    faq {
+      faq_id
+      title
+    }
+    message
+  }
+}
+```
+
+> **Why use operation names?**
+> - Server logs show which query was called
+> - Easier debugging in browser dev tools
+> - Required when sending multiple operations in one request
+> - GraphQL clients like Apollo use them for caching
+
+---
+
+## 12. Combining Everything Together
+
+Here's a real-world example combining **aliases, fragments, variables, and directives**:
+
+```graphql
+query GetFaqDashboard(
+  $showAnswers: Boolean!
+  $hideMeta: Boolean!
+) {
+  shippingFaqs: getFaqList(category: shipping, pageSize: 3) {
+    items {
+      ...FaqCore
+      answer @include(if: $showAnswers)
+      sort_order @skip(if: $hideMeta)
+      is_active @skip(if: $hideMeta)
+    }
+    total_count
+  }
+  paymentFaqs: getFaqList(category: payment, pageSize: 3) {
+    items {
+      ...FaqCore
+      answer @include(if: $showAnswers)
+      sort_order @skip(if: $hideMeta)
+      is_active @skip(if: $hideMeta)
+    }
+    total_count
+  }
+  supportFaqs: getFaqList(category: support, pageSize: 3) {
+    items {
+      ...FaqCore
+      answer @include(if: $showAnswers)
+    }
+    total_count
+  }
+}
+
+fragment FaqCore on Faq {
+  faq_id
+  title
+  question
+  category
+}
+```
+
+**Variables:**
+```json
+{
+  "showAnswers": false,
+  "hideMeta": true
+}
+```
+
+> This single request fetches FAQs from **3 categories** at once, uses a **fragment** for shared fields, **aliases** to avoid name conflicts, a **variable** for dynamic control, and **directives** to toggle field visibility.
+
+---
+
+# QUICK REFERENCE
+
+| Operation       | Type     | Endpoint   | Auth Required | Notes |
+|-----------------|----------|------------|---------------|-------|
+| getFaq          | Query    | /graphql   | No            | Returns only active FAQs |
+| getFaqList      | Query    | /graphql   | No            | Default: active only. Pass `is_active: false` for inactive |
+| createFaq       | Mutation | /graphql   | No            | Validates required fields, max length, whitespace |
+| updateFaq       | Mutation | /graphql   | No            | Partial update — only sent fields change |
+| deleteFaq       | Mutation | /graphql   | No            | Validates positive ID |
+| storeConfig     | Query    | /graphql   | No            | Extended with `faq_enabled` and `faq_page_title` |
+
+## Available Categories (Enum)
+
+`shipping` `returns` `payment` `account` `products` `support` `loyalty` `general` `legal` `technical`
+
+## getFaqList Arguments
+
+| Argument    | Type              | Default      | Description              |
+|-------------|-------------------|--------------|--------------------------|
+| search      | String            | (none)       | Search keyword (searches title) |
+| category    | FaqCategoryEnum   | (none)       | Filter by category       |
+| is_active   | Boolean           | true         | Filter by active status  |
+| pageSize    | Int               | 10           | Items per page           |
+| currentPage | Int               | 1            | Page number              |
+| sortField   | FaqSortFieldEnum  | sort_order   | Field to sort by         |
+| sortOrder   | SortOrderEnum     | ASC          | Sort direction           |
+
+## Response Type Summary
+
+| Type            | Fields                                                        |
+|-----------------|---------------------------------------------------------------|
+| Faq             | faq_id, title, question, answer, category, sort_order, is_active |
+| FaqList         | items (Faq[]), total_count, page_info                         |
+| FaqPageInfo     | page_size, current_page, total_pages                          |
+| FaqOutput       | faq (Faq), message                                            |
+| DeleteFaqOutput | success, message                                              |
+| StoreConfig     | faq_enabled (Boolean), faq_page_title (String) — extended fields |
+
+## Validation Summary
+
+| Resolver   | Validation                                           |
+|------------|------------------------------------------------------|
+| CreateFaq  | Required fields, trim whitespace, max length (title: 255, question: 1000, answer: 5000), non-negative sort_order |
+| UpdateFaq  | Positive ID, FAQ exists, empty string check, max length, non-negative sort_order |
+| DeleteFaq  | Positive ID, FAQ exists                              |
+| GetFaq     | Positive ID, FAQ exists, FAQ must be active           |
+| GetFaqList | pageSize > 0, currentPage > 0, default active filter |
+
+## Admin Configuration (StoreConfig)
+
+| Path                    | Field          | Default                      |
+|-------------------------|----------------|------------------------------|
+| faq/general/enabled     | Enable FAQ     | No (disabled)                |
+| faq/general/page_title  | FAQ Page Title | Frequently Asked Questions   |

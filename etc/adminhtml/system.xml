@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <tab id="mage_tab" translate="label" sortOrder="999">
+            <label>Mage Extensions</label>
+        </tab>
+        <section id="faq" translate="label" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+            <label>FAQ Configuration</label>
+            <tab>mage_tab</tab>
+            <resource>Mage_PracticeGraphql::config</resource>
+            <group id="general" translate="label" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>General Settings</label>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Enable FAQ</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Enable or disable the FAQ feature on frontend.</comment>
+                </field>
+                <field id="page_title" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>FAQ Page Title</label>
+                    <comment>Title displayed on the FAQ page.</comment>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>

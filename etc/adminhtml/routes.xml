@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:App/etc/routes.xsd">
+	<router id="admin">
+		<route frontName="mage_practicegraphql" id="mage_practicegraphql">
+			<module before="Magento_Backend" name="Mage_PracticeGraphql"/>
+		</route>
+	</router>
+</config>

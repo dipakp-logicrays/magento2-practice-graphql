@@ -1,0 +1,19 @@
+<?xml version="1.0" ?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+	<preference for="Mage\PracticeGraphql\Api\FaqRepositoryInterface" type="Mage\PracticeGraphql\Model\FaqRepository"/>
+	<preference for="Mage\PracticeGraphql\Api\Data\FaqInterface" type="Mage\PracticeGraphql\Model\Faq"/>
+	<preference for="Mage\PracticeGraphql\Api\Data\FaqSearchResultsInterface" type="Magento\Framework\Api\SearchResults"/>
+	<virtualType name="Mage\PracticeGraphql\Model\ResourceModel\Faq\Grid\Collection" type="Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult">
+		<arguments>
+			<argument name="mainTable" xsi:type="string">mage_practicegraphql_faq</argument>
+			<argument name="resourceModel" xsi:type="string">Mage\PracticeGraphql\Model\ResourceModel\Faq\Collection</argument>
+		</arguments>
+	</virtualType>
+	<type name="Magento\Framework\View\Element\UiComponent\DataProvider\CollectionFactory">
+		<arguments>
+			<argument name="collections" xsi:type="array">
+				<item name="mage_practicegraphql_faq_listing_data_source" xsi:type="string">Mage\PracticeGraphql\Model\ResourceModel\Faq\Grid\Collection</item>
+			</argument>
+		</arguments>
+	</type>
+</config>

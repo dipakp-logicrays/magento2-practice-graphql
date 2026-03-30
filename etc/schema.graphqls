@@ -1,0 +1,127 @@
+# Copyright © 2026 All rights reserved.
+# See COPYING.txt for license details.
+
+# Enum: FAQ category values
+enum FaqCategoryEnum @doc(description: "FAQ category values") {
+    shipping
+    returns
+    payment
+    account
+    products
+    support
+    loyalty
+    general
+    legal
+    technical
+}
+
+# Enum: Fields available for sorting FAQs
+enum FaqSortFieldEnum @doc(description: "Fields available for sorting FAQs") {
+    faq_id
+    title
+    category
+    sort_order
+    is_active
+}
+
+# Enum: Sort direction
+enum SortOrderEnum @doc(description: "Sort direction") {
+    ASC
+    DESC
+}
+
+# Query: Get single FAQ by ID and list of FAQs with filters
+type Query {
+    getFaq(
+        id: Int! @doc(description: "FAQ ID")
+    ): Faq @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\GetFaq") @doc(description: "Get a single FAQ by ID") @cache(cacheIdentity: "Mage\\PracticeGraphql\\Model\\Resolver\\GetFaq\\Identity")
+
+    getFaqList(
+        search: String @doc(description: "Search keyword to filter FAQs by title")
+        category: FaqCategoryEnum @doc(description: "Filter by category")
+        is_active: Boolean @doc(description: "Filter by active status. Default: true (only active FAQs). Pass false to get inactive FAQs.")
+        pageSize: Int = 10 @doc(description: "Number of items per page")
+        currentPage: Int = 1 @doc(description: "Current page number")
+        sortField: FaqSortFieldEnum = sort_order @doc(description: "Field to sort by")
+        sortOrder: SortOrderEnum = ASC @doc(description: "Sort direction")
+    ): FaqList @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\GetFaqList") @doc(description: "Get list of FAQs with filters, search, and pagination")
+}
+
+# Mutation: Create, update, and delete FAQs
+type Mutation {
+    createFaq(
+        input: CreateFaqInput! @doc(description: "FAQ data to create")
+    ): FaqOutput @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\CreateFaq") @doc(description: "Create a new FAQ")
+
+    updateFaq(
+        id: Int! @doc(description: "FAQ ID to update")
+        input: UpdateFaqInput! @doc(description: "FAQ data to update")
+    ): FaqOutput @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\UpdateFaq") @doc(description: "Update an existing FAQ")
+
+    deleteFaq(
+        id: Int! @doc(description: "FAQ ID to delete")
+    ): DeleteFaqOutput @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\DeleteFaq") @doc(description: "Delete a FAQ by ID")
+}
+
+# Output: FAQ item
+type Faq @doc(description: "FAQ item") {
+    faq_id: Int @doc(description: "FAQ ID")
+    title: String @doc(description: "FAQ title")
+    question: String @doc(description: "FAQ question")
+    answer: String @doc(description: "FAQ answer")
+    category: String @doc(description: "FAQ category")
+    sort_order: Int @doc(description: "Display sort order")
+    is_active: Boolean @doc(description: "Is FAQ active")
+}
+
+# Output: FAQ list with pagination
+type FaqList @doc(description: "FAQ list with pagination info") {
+    items: [Faq] @doc(description: "List of FAQ items")
+    total_count: Int @doc(description: "Total number of FAQs matching the filter")
+    page_info: FaqPageInfo @doc(description: "Pagination information")
+}
+
+# Output: Pagination details
+type FaqPageInfo @doc(description: "Pagination details") {
+    page_size: Int @doc(description: "Number of items per page")
+    current_page: Int @doc(description: "Current page number")
+    total_pages: Int @doc(description: "Total number of pages")
+}
+
+# Output: Result after creating or updating a FAQ
+type FaqOutput @doc(description: "Output after creating or updating a FAQ") {
+    faq: Faq @doc(description: "The created or updated FAQ")
+    message: String @doc(description: "Success message")
+}
+
+# Output: Result after deleting a FAQ
+type DeleteFaqOutput @doc(description: "Output after deleting a FAQ") {
+    success: Boolean @doc(description: "Whether the deletion was successful")
+    message: String @doc(description: "Result message")
+}
+
+# Input: Data required to create a new FAQ
+input CreateFaqInput @doc(description: "Input for creating a new FAQ") {
+    title: String! @doc(description: "FAQ title (required)")
+    question: String! @doc(description: "FAQ question (required)")
+    answer: String! @doc(description: "FAQ answer (required)")
+    category: FaqCategoryEnum! @doc(description: "FAQ category (required)")
+    sort_order: Int @doc(description: "Display sort order")
+    is_active: Boolean @doc(description: "Is FAQ active, defaults to true")
+}
+
+# Input: Data for updating an existing FAQ (all fields optional for partial update)
+input UpdateFaqInput @doc(description: "Input for updating a FAQ") {
+    title: String @doc(description: "FAQ title")
+    question: String @doc(description: "FAQ question")
+    answer: String @doc(description: "FAQ answer")
+    category: FaqCategoryEnum @doc(description: "FAQ category")
+    sort_order: Int @doc(description: "Display sort order")
+    is_active: Boolean @doc(description: "Is FAQ active")
+}
+
+# Extending Magento core StoreConfig with FAQ settings
+type StoreConfig {
+    faq_enabled: Boolean @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\StoreConfig\\FaqEnabled") @doc(description: "Indicates whether the FAQ feature is enabled for the store")
+    faq_page_title: String @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\StoreConfig\\FaqPageTitle") @doc(description: "The FAQ page title configured in admin")
+}

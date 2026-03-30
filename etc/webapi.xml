@@ -1,0 +1,33 @@
+<?xml version="1.0" ?>
+<routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Webapi:etc/webapi.xsd">
+	<route url="/V1/mage-practicegraphql/faq" method="POST">
+		<service class="Mage\PracticeGraphql\Api\FaqRepositoryInterface" method="save"/>
+		<resources>
+			<resource ref="Mage_PracticeGraphql::Faq_save"/>
+		</resources>
+	</route>
+	<route url="/V1/mage-practicegraphql/faq/search" method="GET">
+		<service class="Mage\PracticeGraphql\Api\FaqRepositoryInterface" method="getList"/>
+		<resources>
+			<resource ref="Mage_PracticeGraphql::Faq_view"/>
+		</resources>
+	</route>
+	<route url="/V1/mage-practicegraphql/faq/:faqId" method="GET">
+		<service class="Mage\PracticeGraphql\Api\FaqRepositoryInterface" method="get"/>
+		<resources>
+			<resource ref="Mage_PracticeGraphql::Faq_view"/>
+		</resources>
+	</route>
+	<route url="/V1/mage-practicegraphql/faq/:faqId" method="PUT">
+		<service class="Mage\PracticeGraphql\Api\FaqRepositoryInterface" method="save"/>
+		<resources>
+			<resource ref="Mage_PracticeGraphql::Faq_update"/>
+		</resources>
+	</route>
+	<route url="/V1/mage-practicegraphql/faq/:faqId" method="DELETE">
+		<service class="Mage\PracticeGraphql\Api\FaqRepositoryInterface" method="deleteById"/>
+		<resources>
+			<resource ref="Mage_PracticeGraphql::Faq_delete"/>
+		</resources>
+	</route>
+</routes>
