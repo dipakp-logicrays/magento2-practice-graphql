@@ -34,7 +34,10 @@ enum SortOrderEnum @doc(description: "Sort direction") {
 type Query {
     getFaq(
         id: Int! @doc(description: "FAQ ID")
-    ): Faq @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\GetFaq") @doc(description: "Get a single FAQ by ID") @cache(cacheIdentity: "Mage\\PracticeGraphql\\Model\\Resolver\\GetFaq\\Identity")
+    ): Faq
+    @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\GetFaq")
+    @doc(description: "Get a single FAQ by ID")
+    @cache(cacheIdentity: "Mage\\PracticeGraphql\\Model\\Resolver\\GetFaq\\Identity")
 
     getFaqList(
         search: String @doc(description: "Search keyword to filter FAQs by title")
@@ -44,23 +47,31 @@ type Query {
         currentPage: Int = 1 @doc(description: "Current page number")
         sortField: FaqSortFieldEnum = sort_order @doc(description: "Field to sort by")
         sortOrder: SortOrderEnum = ASC @doc(description: "Sort direction")
-    ): FaqList @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\GetFaqList") @doc(description: "Get list of FAQs with filters, search, and pagination")
+    ): FaqList
+    @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\GetFaqList")
+    @doc(description: "Get list of FAQs with filters, search, and pagination")
 }
 
 # Mutation: Create, update, and delete FAQs
 type Mutation {
     createFaq(
         input: CreateFaqInput! @doc(description: "FAQ data to create")
-    ): FaqOutput @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\CreateFaq") @doc(description: "Create a new FAQ")
+    ): FaqOutput
+    @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\CreateFaq")
+    @doc(description: "Create a new FAQ")
 
     updateFaq(
         id: Int! @doc(description: "FAQ ID to update")
         input: UpdateFaqInput! @doc(description: "FAQ data to update")
-    ): FaqOutput @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\UpdateFaq") @doc(description: "Update an existing FAQ")
+    ): FaqOutput
+    @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\UpdateFaq")
+    @doc(description: "Update an existing FAQ")
 
     deleteFaq(
         id: Int! @doc(description: "FAQ ID to delete")
-    ): DeleteFaqOutput @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\DeleteFaq") @doc(description: "Delete a FAQ by ID")
+    ): DeleteFaqOutput
+    @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\DeleteFaq")
+    @doc(description: "Delete a FAQ by ID")
 }
 
 # Output: FAQ item
@@ -122,6 +133,11 @@ input UpdateFaqInput @doc(description: "Input for updating a FAQ") {
 
 # Extending Magento core StoreConfig with FAQ settings
 type StoreConfig {
-    faq_enabled: Boolean @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\StoreConfig\\FaqEnabled") @doc(description: "Indicates whether the FAQ feature is enabled for the store")
-    faq_page_title: String @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\StoreConfig\\FaqPageTitle") @doc(description: "The FAQ page title configured in admin")
+    faq_enabled: Boolean
+    @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\StoreConfig\\FaqEnabled")
+    @doc(description: "Indicates whether the FAQ feature is enabled for the store")
+
+    faq_page_title: String
+    @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\StoreConfig\\FaqPageTitle")
+    @doc(description: "The FAQ page title configured in admin")
 }
