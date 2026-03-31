@@ -70,6 +70,7 @@ type Query {
     ): FaqList
     @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\GetFaqList")
     @doc(description: "Get list of FAQs with filters, search, and pagination")
+    @cache(cacheIdentity: "Mage\\PracticeGraphql\\Model\\Resolver\\GetFaqList\\Identity")
 }
 
 # Mutations: Create, update, and delete FAQs
