@@ -1,7 +1,7 @@
 # Copyright © 2026 All rights reserved.
 # See COPYING.txt for license details.
 
-# Enum: FAQ category values
+# FAQ category values
 enum FaqCategoryEnum @doc(description: "FAQ category values") {
     shipping
     returns
@@ -15,7 +15,7 @@ enum FaqCategoryEnum @doc(description: "FAQ category values") {
     technical
 }
 
-# Enum: Fields available for sorting FAQs
+# Fields available for sorting FAQs
 enum FaqSortFieldEnum @doc(description: "Fields available for sorting FAQs") {
     faq_id
     title
@@ -24,13 +24,33 @@ enum FaqSortFieldEnum @doc(description: "Fields available for sorting FAQs") {
     is_active
 }
 
-# Enum: Sort direction
+# Sort direction
 enum SortOrderEnum @doc(description: "Sort direction") {
     ASC
     DESC
 }
 
-# Query: Get single FAQ by ID and list of FAQs with filters
+# Error codes for FAQ operations
+enum FaqErrorCode @doc(description: "A list of possible error codes for FAQ operations") {
+    VALIDATION_ERROR
+    NOT_FOUND
+    EMPTY_FIELD
+    MAX_LENGTH_EXCEEDED
+    INVALID_ID
+    INVALID_SORT_ORDER
+    SAVE_ERROR
+    DELETE_ERROR
+    UNDEFINED
+}
+
+# Structured error returned from FAQ mutations (follows Magento Wishlist/Cart pattern)
+type FaqUserInputError @doc(description: "Contains details about an error encountered during a FAQ operation") {
+    message: String! @doc(description: "A localized error message")
+    code: FaqErrorCode! @doc(description: "An error code that describes the error encountered")
+    field: String @doc(description: "The field name that caused the error, if applicable")
+}
+
+# Queries: Get single FAQ by ID and list of FAQs with filters
 type Query {
     getFaq(
         id: Int! @doc(description: "FAQ ID")
@@ -52,18 +72,18 @@ type Query {
     @doc(description: "Get list of FAQs with filters, search, and pagination")
 }
 
-# Mutation: Create, update, and delete FAQs
+# Mutations: Create, update, and delete FAQs
 type Mutation {
     createFaq(
         input: CreateFaqInput! @doc(description: "FAQ data to create")
-    ): FaqOutput
+    ): CreateFaqOutput
     @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\CreateFaq")
     @doc(description: "Create a new FAQ")
 
     updateFaq(
         id: Int! @doc(description: "FAQ ID to update")
         input: UpdateFaqInput! @doc(description: "FAQ data to update")
-    ): FaqOutput
+    ): UpdateFaqOutput
     @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\UpdateFaq")
     @doc(description: "Update an existing FAQ")
 
@@ -74,7 +94,7 @@ type Mutation {
     @doc(description: "Delete a FAQ by ID")
 }
 
-# Output: FAQ item
+# FAQ item
 type Faq @doc(description: "FAQ item") {
     faq_id: Int @doc(description: "FAQ ID")
     title: String @doc(description: "FAQ title")
@@ -85,33 +105,39 @@ type Faq @doc(description: "FAQ item") {
     is_active: Boolean @doc(description: "Is FAQ active")
 }
 
-# Output: FAQ list with pagination
+# FAQ list with pagination
 type FaqList @doc(description: "FAQ list with pagination info") {
     items: [Faq] @doc(description: "List of FAQ items")
     total_count: Int @doc(description: "Total number of FAQs matching the filter")
     page_info: FaqPageInfo @doc(description: "Pagination information")
 }
 
-# Output: Pagination details
+# Pagination details
 type FaqPageInfo @doc(description: "Pagination details") {
     page_size: Int @doc(description: "Number of items per page")
     current_page: Int @doc(description: "Current page number")
     total_pages: Int @doc(description: "Total number of pages")
 }
 
-# Output: Result after creating or updating a FAQ
-type FaqOutput @doc(description: "Output after creating or updating a FAQ") {
-    faq: Faq @doc(description: "The created or updated FAQ")
-    message: String @doc(description: "Success message")
+# Result after creating a FAQ (with structured errors)
+type CreateFaqOutput @doc(description: "Contains the created FAQ and any errors encountered") {
+    faq: Faq @doc(description: "The created FAQ, null if errors occurred")
+    user_errors: [FaqUserInputError!]! @doc(description: "An array of errors encountered during the operation")
 }
 
-# Output: Result after deleting a FAQ
-type DeleteFaqOutput @doc(description: "Output after deleting a FAQ") {
+# Result after updating a FAQ (with structured errors)
+type UpdateFaqOutput @doc(description: "Contains the updated FAQ and any errors encountered") {
+    faq: Faq @doc(description: "The updated FAQ, null if errors occurred")
+    user_errors: [FaqUserInputError!]! @doc(description: "An array of errors encountered during the operation")
+}
+
+# Result after deleting a FAQ (with structured errors)
+type DeleteFaqOutput @doc(description: "Contains the result of a FAQ deletion") {
     success: Boolean @doc(description: "Whether the deletion was successful")
-    message: String @doc(description: "Result message")
+    user_errors: [FaqUserInputError!]! @doc(description: "An array of errors encountered during the operation")
 }
 
-# Input: Data required to create a new FAQ
+# Data required to create a new FAQ
 input CreateFaqInput @doc(description: "Input for creating a new FAQ") {
     title: String! @doc(description: "FAQ title (required)")
     question: String! @doc(description: "FAQ question (required)")
@@ -121,7 +147,7 @@ input CreateFaqInput @doc(description: "Input for creating a new FAQ") {
     is_active: Boolean @doc(description: "Is FAQ active, defaults to true")
 }
 
-# Input: Data for updating an existing FAQ (all fields optional for partial update)
+# Data for updating an existing FAQ (all fields optional for partial update)
 input UpdateFaqInput @doc(description: "Input for updating a FAQ") {
     title: String @doc(description: "FAQ title")
     question: String @doc(description: "FAQ question")

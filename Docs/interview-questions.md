@@ -170,11 +170,20 @@
 
 ### Q17: How do you handle errors and exceptions in GraphQL resolvers?
 
-- Use `GraphQlInputException` for **validation errors** (bad input from client): `throw new GraphQlInputException(__('Title is required.'))`
-- Use `GraphQlNoSuchEntityException` for **not found errors**: `throw new GraphQlNoSuchEntityException(__('FAQ with ID "%1" does not exist.', $id))`
-- Use `GraphQlAuthorizationException` for **authentication/permission errors**: `throw new GraphQlAuthorizationException(__('Customer is not authorized.'))`
-- Always catch `LocalizedException` from repository/model operations and re-throw as appropriate GraphQL exception
-- GraphQL returns errors in a structured format: `{ "errors": [{ "message": "...", "category": "graphql-input" }] }` — the `category` comes from the exception type
+There are **two approaches** to error handling in Magento 2 GraphQL:
+
+**Approach 1: Throwing exceptions (used in Queries)**
+- Use `GraphQlInputException` for **validation errors**: `throw new GraphQlInputException(__('Title is required.'))`
+- Use `GraphQlNoSuchEntityException` for **not found errors**: `throw new GraphQlNoSuchEntityException(__('FAQ not found.'))`
+- Use `GraphQlAuthorizationException` for **permission errors**: `throw new GraphQlAuthorizationException(__('Not authorized.'))`
+- Returns errors in top-level `errors` array: `{ "errors": [{ "message": "...", "category": "graphql-input" }] }`
+
+**Approach 2: Structured `user_errors` array (used in Mutations — recommended by Magento core)**
+- Instead of throwing exceptions, mutations return a `user_errors` array inside the response data
+- Each error has `message` (human-readable), `code` (machine-readable enum), and `field` (which field caused it)
+- This allows returning **multiple validation errors at once** instead of stopping at the first error
+- Magento core uses this pattern in Wishlist (`WishListUserInputError`) and Cart (`CartUserInputError`) modules
+- Example: `{ "data": { "createFaq": { "faq": null, "user_errors": [{ "message": "Title required", "code": "EMPTY_FIELD", "field": "title" }] } } }`
 
 ---
 

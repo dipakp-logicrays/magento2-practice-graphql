@@ -36,6 +36,7 @@ class CreateFaq implements ResolverInterface
         }
 
         $input = $args['input'];
+        $errors = [];
 
         // Trim whitespace from string fields
         $input['title'] = isset($input['title']) ? trim($input['title']) : '';
@@ -45,32 +46,69 @@ class CreateFaq implements ResolverInterface
 
         // Validate required fields (after trimming)
         if (empty($input['title'])) {
-            throw new GraphQlInputException(__('FAQ "title" is required and cannot be empty or whitespace.'));
+            $errors[] = [
+                'message' => __('FAQ "title" is required and cannot be empty or whitespace.'),
+                'code' => 'EMPTY_FIELD',
+                'field' => 'title'
+            ];
         }
         if (empty($input['question'])) {
-            throw new GraphQlInputException(__('FAQ "question" is required and cannot be empty or whitespace.'));
+            $errors[] = [
+                'message' => __('FAQ "question" is required and cannot be empty or whitespace.'),
+                'code' => 'EMPTY_FIELD',
+                'field' => 'question'
+            ];
         }
         if (empty($input['answer'])) {
-            throw new GraphQlInputException(__('FAQ "answer" is required and cannot be empty or whitespace.'));
+            $errors[] = [
+                'message' => __('FAQ "answer" is required and cannot be empty or whitespace.'),
+                'code' => 'EMPTY_FIELD',
+                'field' => 'answer'
+            ];
         }
         if (empty($input['category'])) {
-            throw new GraphQlInputException(__('FAQ "category" is required.'));
+            $errors[] = [
+                'message' => __('FAQ "category" is required.'),
+                'code' => 'EMPTY_FIELD',
+                'field' => 'category'
+            ];
         }
 
         // Validate max length
-        if (mb_strlen($input['title']) > 255) {
-            throw new GraphQlInputException(__('FAQ "title" must not exceed 255 characters.'));
+        if (!empty($input['title']) && mb_strlen($input['title']) > 255) {
+            $errors[] = [
+                'message' => __('FAQ "title" must not exceed 255 characters.'),
+                'code' => 'MAX_LENGTH_EXCEEDED',
+                'field' => 'title'
+            ];
         }
-        if (mb_strlen($input['question']) > 1000) {
-            throw new GraphQlInputException(__('FAQ "question" must not exceed 1000 characters.'));
+        if (!empty($input['question']) && mb_strlen($input['question']) > 1000) {
+            $errors[] = [
+                'message' => __('FAQ "question" must not exceed 1000 characters.'),
+                'code' => 'MAX_LENGTH_EXCEEDED',
+                'field' => 'question'
+            ];
         }
-        if (mb_strlen($input['answer']) > 5000) {
-            throw new GraphQlInputException(__('FAQ "answer" must not exceed 5000 characters.'));
+        if (!empty($input['answer']) && mb_strlen($input['answer']) > 5000) {
+            $errors[] = [
+                'message' => __('FAQ "answer" must not exceed 5000 characters.'),
+                'code' => 'MAX_LENGTH_EXCEEDED',
+                'field' => 'answer'
+            ];
         }
 
         // Validate sort_order (must be non-negative)
         if (isset($input['sort_order']) && (int)$input['sort_order'] < 0) {
-            throw new GraphQlInputException(__('FAQ "sort_order" must be a non-negative number.'));
+            $errors[] = [
+                'message' => __('FAQ "sort_order" must be a non-negative number.'),
+                'code' => 'INVALID_SORT_ORDER',
+                'field' => 'sort_order'
+            ];
+        }
+
+        // Return errors if validation failed
+        if (!empty($errors)) {
+            return ['faq' => null, 'user_errors' => $errors];
         }
 
         try {
@@ -94,10 +132,19 @@ class CreateFaq implements ResolverInterface
                     'sort_order' => (int)$savedFaq->getSortOrder(),
                     'is_active'  => (bool)$savedFaq->getIsActive(),
                 ],
-                'message' => 'FAQ created successfully.',
+                'user_errors' => [],
             ];
         } catch (LocalizedException $e) {
-            throw new GraphQlInputException(__('Could not create FAQ: %1', $e->getMessage()));
+            return [
+                'faq' => null,
+                'user_errors' => [
+                    [
+                        'message' => __('Could not create FAQ: %1', $e->getMessage()),
+                        'code' => 'SAVE_ERROR',
+                        'field' => null
+                    ]
+                ],
+            ];
         }
     }
 }

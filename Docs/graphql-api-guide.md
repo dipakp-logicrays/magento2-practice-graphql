@@ -17,9 +17,10 @@ Follow these steps in order for the best learning experience:
 | 9    | Variables              | Intermediate | Query   |
 | 10   | Search/Keyword Query   | Intermediate | Query  |
 | 11   | Extending Core Schema (StoreConfig) | Intermediate | Schema |
-| 12   | Directives (@include/@skip) | Advanced | Query |
-| 13   | Operation Names        | Advanced    | Query    |
-| 14   | Combining Everything   | Advanced    | Query    |
+| 12   | Structured Error Handling (user_errors) | Intermediate | Mutation |
+| 13   | Directives (@include/@skip) | Advanced | Query |
+| 14   | Operation Names        | Advanced    | Query    |
+| 15   | Combining Everything   | Advanced    | Query    |
 
 > Start from Step 1 and work your way down. Each step builds on the previous one.
 
@@ -382,6 +383,8 @@ curl -X POST https://your-magento-domain.com/graphql \
 
 ## 3. createFaq - Create a New FAQ
 
+> **Note:** All mutations use structured error handling with `user_errors` array. Always check `user_errors` in the response — if it's empty, the operation succeeded. See [Step 12: Structured Error Handling](#step-12-structured-error-handling-user_errors) for details.
+
 ### Required Fields
 
 | Field    | Type             | Required |
@@ -417,7 +420,11 @@ mutation {
       sort_order
       is_active
     }
-    message
+    user_errors {
+      message
+      code
+      field
+    }
   }
 }
 ```
@@ -441,7 +448,11 @@ mutation {
       sort_order
       is_active
     }
-    message
+    user_errors {
+      message
+      code
+      field
+    }
   }
 }
 ```
@@ -452,11 +463,11 @@ mutation {
 curl -X POST https://your-magento-domain.com/graphql \
   -H "Content-Type: application/json" \
   -d '{
-    "query": "mutation { createFaq(input: { title: \"Bulk Orders\", question: \"Do you accept bulk orders?\", answer: \"Yes, contact sales.\", category: general }) { faq { faq_id title } message } }"
+    "query": "mutation { createFaq(input: { title: \"Bulk Orders\", question: \"Do you accept bulk orders?\", answer: \"Yes, contact sales.\", category: general }) { faq { faq_id title } user_errors { message code field } } }"
   }'
 ```
 
-### Response
+### Success Response
 
 ```json
 {
@@ -471,36 +482,47 @@ curl -X POST https://your-magento-domain.com/graphql \
         "sort_order": 0,
         "is_active": true
       },
-      "message": "FAQ created successfully."
+      "user_errors": []
     }
   }
 }
 ```
 
-### Validation Error (Missing Required Field)
+### Validation Error Response (Multiple Errors at Once)
 
 ```graphql
 mutation {
   createFaq(input: {
-    title: "Test"
+    title: "   "
     question: ""
     answer: "Some answer"
     category: general
   }) {
     faq { faq_id }
-    message
+    user_errors { message code field }
   }
 }
 ```
 
 ```json
 {
-  "errors": [
-    {
-      "message": "FAQ \"question\" is required.",
-      "category": "graphql-input"
+  "data": {
+    "createFaq": {
+      "faq": null,
+      "user_errors": [
+        {
+          "message": "FAQ \"title\" is required and cannot be empty or whitespace.",
+          "code": "EMPTY_FIELD",
+          "field": "title"
+        },
+        {
+          "message": "FAQ \"question\" is required and cannot be empty or whitespace.",
+          "code": "EMPTY_FIELD",
+          "field": "question"
+        }
+      ]
     }
-  ]
+  }
 }
 ```
 
@@ -515,6 +537,7 @@ mutation {
     category: invalid_category
   }) {
     faq { faq_id }
+    user_errors { message code field }
   }
 }
 ```
@@ -547,7 +570,11 @@ mutation {
       sort_order
       is_active
     }
-    message
+    user_errors {
+      message
+      code
+      field
+    }
   }
 }
 ```
@@ -567,7 +594,11 @@ mutation {
       title
       is_active
     }
-    message
+    user_errors {
+      message
+      code
+      field
+    }
   }
 }
 ```
@@ -589,7 +620,11 @@ mutation {
       category
       sort_order
     }
-    message
+    user_errors {
+      message
+      code
+      field
+    }
   }
 }
 ```
@@ -600,11 +635,11 @@ mutation {
 curl -X POST https://your-magento-domain.com/graphql \
   -H "Content-Type: application/json" \
   -d '{
-    "query": "mutation { updateFaq(id: 1, input: { title: \"Updated Title\" }) { faq { faq_id title } message } }"
+    "query": "mutation { updateFaq(id: 1, input: { title: \"Updated Title\" }) { faq { faq_id title } user_errors { message code field } } }"
   }'
 ```
 
-### Response
+### Success Response
 
 ```json
 {
@@ -619,7 +654,7 @@ curl -X POST https://your-magento-domain.com/graphql \
         "sort_order": 1,
         "is_active": true
       },
-      "message": "FAQ updated successfully."
+      "user_errors": []
     }
   }
 }
@@ -629,12 +664,18 @@ curl -X POST https://your-magento-domain.com/graphql \
 
 ```json
 {
-  "errors": [
-    {
-      "message": "FAQ with ID \"999\" does not exist.",
-      "category": "graphql-no-such-entity"
+  "data": {
+    "updateFaq": {
+      "faq": null,
+      "user_errors": [
+        {
+          "message": "FAQ with ID \"999\" does not exist.",
+          "code": "NOT_FOUND",
+          "field": "id"
+        }
+      ]
     }
-  ]
+  }
 }
 ```
 
@@ -648,7 +689,11 @@ curl -X POST https://your-magento-domain.com/graphql \
 mutation {
   deleteFaq(id: 51) {
     success
-    message
+    user_errors {
+      message
+      code
+      field
+    }
   }
 }
 ```
@@ -659,7 +704,7 @@ mutation {
 curl -X POST https://your-magento-domain.com/graphql \
   -H "Content-Type: application/json" \
   -d '{
-    "query": "mutation { deleteFaq(id: 51) { success message } }"
+    "query": "mutation { deleteFaq(id: 51) { success user_errors { message code field } } }"
   }'
 ```
 
@@ -670,7 +715,7 @@ curl -X POST https://your-magento-domain.com/graphql \
   "data": {
     "deleteFaq": {
       "success": true,
-      "message": "FAQ with ID \"51\" deleted successfully."
+      "user_errors": []
     }
   }
 }
@@ -680,12 +725,18 @@ curl -X POST https://your-magento-domain.com/graphql \
 
 ```json
 {
-  "errors": [
-    {
-      "message": "FAQ with ID \"999\" does not exist.",
-      "category": "graphql-no-such-entity"
+  "data": {
+    "deleteFaq": {
+      "success": false,
+      "user_errors": [
+        {
+          "message": "FAQ with ID \"999\" does not exist.",
+          "code": "NOT_FOUND",
+          "field": "id"
+        }
+      ]
     }
-  ]
+  }
 }
 ```
 
@@ -907,7 +958,145 @@ curl -X POST https://your-magento-domain.com/graphql \
 
 ---
 
-# STEP 12-14: ADVANCED GRAPHQL CONCEPTS
+# STEP 12: STRUCTURED ERROR HANDLING (user_errors)
+
+---
+
+## What is Structured Error Handling?
+
+Instead of throwing exceptions (which return top-level `errors` array), mutations return a `user_errors` array inside the `data` response. This follows the same pattern used by Magento core modules like **Wishlist** and **Cart**.
+
+## Why is This Better?
+
+| Old Pattern (exceptions) | New Pattern (user_errors) |
+|---|---|
+| Throws on first error, stops | Returns **all errors at once** |
+| `{ "errors": [{ "message": "..." }] }` | `{ "data": { "createFaq": { "user_errors": [...] } } }` |
+| No error code | Structured `code` from `FaqErrorCode` enum |
+| No field reference | `field` tells exactly which field failed |
+| Frontend must parse error strings | Frontend can switch on error `code` |
+
+## Available Error Codes (FaqErrorCode)
+
+| Code | When It Occurs |
+|---|---|
+| `EMPTY_FIELD` | Required field is empty or whitespace-only |
+| `MAX_LENGTH_EXCEEDED` | Field exceeds max length (title: 255, question: 1000, answer: 5000) |
+| `NOT_FOUND` | FAQ with given ID does not exist |
+| `INVALID_ID` | ID is zero or negative |
+| `INVALID_SORT_ORDER` | sort_order is a negative number |
+| `SAVE_ERROR` | Database save failed |
+| `DELETE_ERROR` | Database delete failed |
+| `VALIDATION_ERROR` | General validation failure |
+| `UNDEFINED` | Unknown error |
+
+## Error Response Structure
+
+```graphql
+type FaqUserInputError {
+    message: String!    # Human-readable error message
+    code: FaqErrorCode! # Machine-readable error code (from enum)
+    field: String       # Which field caused the error (null for general errors)
+}
+```
+
+## How to Check for Errors in Frontend
+
+```javascript
+const response = await graphqlClient.mutate({ mutation: CREATE_FAQ, variables: { input } });
+
+const { faq, user_errors } = response.data.createFaq;
+
+if (user_errors.length > 0) {
+    // Handle errors
+    user_errors.forEach(error => {
+        switch (error.code) {
+            case 'EMPTY_FIELD':
+                showFieldError(error.field, error.message);
+                break;
+            case 'MAX_LENGTH_EXCEEDED':
+                showFieldError(error.field, error.message);
+                break;
+            case 'NOT_FOUND':
+                showNotification('FAQ not found');
+                break;
+            default:
+                showNotification(error.message);
+        }
+    });
+} else {
+    // Success — use faq data
+    showNotification('FAQ created: ' + faq.title);
+}
+```
+
+## Example: Multiple Validation Errors in One Response
+
+```graphql
+mutation {
+  createFaq(input: {
+    title: "   "
+    question: ""
+    answer: "x"
+    category: shipping
+    sort_order: -5
+  }) {
+    faq { faq_id title }
+    user_errors { message code field }
+  }
+}
+```
+
+Response returns **all 3 errors at once** (not just the first one):
+
+```json
+{
+  "data": {
+    "createFaq": {
+      "faq": null,
+      "user_errors": [
+        {
+          "message": "FAQ \"title\" is required and cannot be empty or whitespace.",
+          "code": "EMPTY_FIELD",
+          "field": "title"
+        },
+        {
+          "message": "FAQ \"question\" is required and cannot be empty or whitespace.",
+          "code": "EMPTY_FIELD",
+          "field": "question"
+        },
+        {
+          "message": "FAQ \"sort_order\" must be a non-negative number.",
+          "code": "INVALID_SORT_ORDER",
+          "field": "sort_order"
+        }
+      ]
+    }
+  }
+}
+```
+
+## Magento Core Comparison
+
+Our pattern follows the same approach used in Magento core:
+
+```graphql
+# Magento Wishlist (core) — same pattern we follow
+type AddProductsToWishlistOutput {
+    wishlist: Wishlist!
+    user_errors: [WishListUserInputError!]!
+}
+
+# Our FAQ module — same pattern
+type CreateFaqOutput {
+    faq: Faq
+    user_errors: [FaqUserInputError!]!
+}
+```
+
+---
+
+# STEP 13-15: ADVANCED GRAPHQL CONCEPTS
 
 ---
 
@@ -1613,24 +1802,40 @@ fragment FaqCore on Faq {
 
 ## Response Type Summary
 
-| Type            | Fields                                                        |
-|-----------------|---------------------------------------------------------------|
-| Faq             | faq_id, title, question, answer, category, sort_order, is_active |
-| FaqList         | items (Faq[]), total_count, page_info                         |
-| FaqPageInfo     | page_size, current_page, total_pages                          |
-| FaqOutput       | faq (Faq), message                                            |
-| DeleteFaqOutput | success, message                                              |
-| StoreConfig     | faq_enabled (Boolean), faq_page_title (String) — extended fields |
+| Type              | Fields                                                        |
+|-------------------|---------------------------------------------------------------|
+| Faq               | faq_id, title, question, answer, category, sort_order, is_active |
+| FaqList           | items (Faq[]), total_count, page_info                         |
+| FaqPageInfo       | page_size, current_page, total_pages                          |
+| CreateFaqOutput   | faq (Faq), user_errors ([FaqUserInputError!]!)                |
+| UpdateFaqOutput   | faq (Faq), user_errors ([FaqUserInputError!]!)                |
+| DeleteFaqOutput   | success (Boolean), user_errors ([FaqUserInputError!]!)        |
+| FaqUserInputError | message (String!), code (FaqErrorCode!), field (String)       |
+| StoreConfig       | faq_enabled (Boolean), faq_page_title (String) — extended fields |
+
+## Error Codes (FaqErrorCode)
+
+| Code | Description |
+|---|---|
+| EMPTY_FIELD | Required field is empty or whitespace |
+| MAX_LENGTH_EXCEEDED | Field exceeds max length |
+| NOT_FOUND | FAQ with given ID does not exist |
+| INVALID_ID | ID is zero or negative |
+| INVALID_SORT_ORDER | sort_order is negative |
+| SAVE_ERROR | Database save failed |
+| DELETE_ERROR | Database delete failed |
+| VALIDATION_ERROR | General validation failure |
+| UNDEFINED | Unknown error |
 
 ## Validation Summary
 
-| Resolver   | Validation                                           |
-|------------|------------------------------------------------------|
-| CreateFaq  | Required fields, trim whitespace, max length (title: 255, question: 1000, answer: 5000), non-negative sort_order |
-| UpdateFaq  | Positive ID, FAQ exists, empty string check, max length, non-negative sort_order |
-| DeleteFaq  | Positive ID, FAQ exists                              |
-| GetFaq     | Positive ID, FAQ exists, FAQ must be active           |
-| GetFaqList | pageSize > 0, currentPage > 0, default active filter |
+| Resolver   | Validation | Error Handling |
+|------------|------------------------------------------------------|---|
+| CreateFaq  | Required fields, trim whitespace, max length (title: 255, question: 1000, answer: 5000), non-negative sort_order | Returns all errors in `user_errors` array |
+| UpdateFaq  | Positive ID, FAQ exists, empty string check, max length, non-negative sort_order | Returns all errors in `user_errors` array |
+| DeleteFaq  | Positive ID, FAQ exists | Returns error in `user_errors` array |
+| GetFaq     | Positive ID, FAQ exists, FAQ must be active | Throws GraphQL exception |
+| GetFaqList | pageSize > 0, currentPage > 0, default active filter | Throws GraphQL exception |
 
 ## Admin Configuration (StoreConfig)
 

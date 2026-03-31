@@ -8,7 +8,6 @@ use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\GraphQl\Config\Element\Field;
 use Magento\Framework\GraphQl\Exception\GraphQlInputException;
-use Magento\Framework\GraphQl\Exception\GraphQlNoSuchEntityException;
 use Magento\Framework\GraphQl\Query\ResolverInterface;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
 
@@ -34,7 +33,16 @@ class DeleteFaq implements ResolverInterface
 
         // Validate ID is a positive number
         if ((int)$args['id'] <= 0) {
-            throw new GraphQlInputException(__('FAQ "id" must be a positive number.'));
+            return [
+                'success' => false,
+                'user_errors' => [
+                    [
+                        'message' => __('FAQ "id" must be a positive number.'),
+                        'code' => 'INVALID_ID',
+                        'field' => 'id'
+                    ]
+                ],
+            ];
         }
 
         try {
@@ -42,15 +50,30 @@ class DeleteFaq implements ResolverInterface
 
             return [
                 'success' => true,
-                'message' => __('FAQ with ID "%1" deleted successfully.', $args['id']),
+                'user_errors' => [],
             ];
         } catch (NoSuchEntityException $e) {
-            throw new GraphQlNoSuchEntityException(
-                __('FAQ with ID "%1" does not exist.', $args['id']),
-                $e
-            );
+            return [
+                'success' => false,
+                'user_errors' => [
+                    [
+                        'message' => __('FAQ with ID "%1" does not exist.', $args['id']),
+                        'code' => 'NOT_FOUND',
+                        'field' => 'id'
+                    ]
+                ],
+            ];
         } catch (LocalizedException $e) {
-            throw new GraphQlInputException(__('Could not delete FAQ: %1', $e->getMessage()));
+            return [
+                'success' => false,
+                'user_errors' => [
+                    [
+                        'message' => __('Could not delete FAQ: %1', $e->getMessage()),
+                        'code' => 'DELETE_ERROR',
+                        'field' => null
+                    ]
+                ],
+            ];
         }
     }
 }

@@ -254,8 +254,8 @@ Usage:
 ### Arguments in Mutations
 ```graphql
 type Mutation {
-    createFaq(input: CreateFaqInput!): FaqOutput
-    updateFaq(id: Int!, input: UpdateFaqInput!): FaqOutput
+    createFaq(input: CreateFaqInput!): CreateFaqOutput
+    updateFaq(id: Int!, input: UpdateFaqInput!): UpdateFaqOutput
     deleteFaq(id: Int!): DeleteFaqOutput
 }
 ```
@@ -311,8 +311,8 @@ type Query {
 ### Mutation (changing data)
 ```graphql
 type Mutation {
-    createFaq(input: CreateFaqInput!): FaqOutput
-    updateFaq(id: Int!, input: UpdateFaqInput!): FaqOutput
+    createFaq(input: CreateFaqInput!): CreateFaqOutput
+    updateFaq(id: Int!, input: UpdateFaqInput!): UpdateFaqOutput
     deleteFaq(id: Int!): DeleteFaqOutput
 }
 ```
@@ -924,8 +924,8 @@ input UpdateFaqInput {
 ### How they're used in Mutations
 ```graphql
 type Mutation {
-    createFaq(input: CreateFaqInput!): FaqOutput     ← input type as argument
-    updateFaq(id: Int!, input: UpdateFaqInput!): FaqOutput
+    createFaq(input: CreateFaqInput!): CreateFaqOutput     ← input type as argument
+    updateFaq(id: Int!, input: UpdateFaqInput!): UpdateFaqOutput
 }
 ```
 

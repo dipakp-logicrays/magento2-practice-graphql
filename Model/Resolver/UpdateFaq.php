@@ -8,7 +8,6 @@ use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\GraphQl\Config\Element\Field;
 use Magento\Framework\GraphQl\Exception\GraphQlInputException;
-use Magento\Framework\GraphQl\Exception\GraphQlNoSuchEntityException;
 use Magento\Framework\GraphQl\Query\ResolverInterface;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
 
@@ -32,58 +31,100 @@ class UpdateFaq implements ResolverInterface
             throw new GraphQlInputException(__('FAQ "id" is required.'));
         }
 
+        $errors = [];
+
         // Validate ID is a positive number
         if ((int)$args['id'] <= 0) {
-            throw new GraphQlInputException(__('FAQ "id" must be a positive number.'));
+            $errors[] = [
+                'message' => __('FAQ "id" must be a positive number.'),
+                'code' => 'INVALID_ID',
+                'field' => 'id'
+            ];
+            return ['faq' => null, 'user_errors' => $errors];
         }
 
         if (!isset($args['input']) || empty($args['input'])) {
-            throw new GraphQlInputException(__('Input data is required.'));
+            $errors[] = [
+                'message' => __('Input data is required.'),
+                'code' => 'VALIDATION_ERROR',
+                'field' => null
+            ];
+            return ['faq' => null, 'user_errors' => $errors];
         }
 
         try {
             $faq = $this->faqRepository->get((string)$args['id']);
         } catch (NoSuchEntityException $e) {
-            throw new GraphQlNoSuchEntityException(
-                __('FAQ with ID "%1" does not exist.', $args['id']),
-                $e
-            );
+            return [
+                'faq' => null,
+                'user_errors' => [
+                    [
+                        'message' => __('FAQ with ID "%1" does not exist.', $args['id']),
+                        'code' => 'NOT_FOUND',
+                        'field' => 'id'
+                    ]
+                ],
+            ];
         }
 
         $input = $args['input'];
 
-        // Update only provided fields with validation
+        // Validate provided fields
         if (isset($input['title'])) {
             $title = trim($input['title']);
             if (empty($title)) {
-                throw new GraphQlInputException(__('FAQ "title" cannot be empty or whitespace.'));
+                $errors[] = [
+                    'message' => __('FAQ "title" cannot be empty or whitespace.'),
+                    'code' => 'EMPTY_FIELD',
+                    'field' => 'title'
+                ];
+            } elseif (mb_strlen($title) > 255) {
+                $errors[] = [
+                    'message' => __('FAQ "title" must not exceed 255 characters.'),
+                    'code' => 'MAX_LENGTH_EXCEEDED',
+                    'field' => 'title'
+                ];
+            } else {
+                $faq->setTitle($title);
             }
-            if (mb_strlen($title) > 255) {
-                throw new GraphQlInputException(__('FAQ "title" must not exceed 255 characters.'));
-            }
-            $faq->setTitle($title);
         }
 
         if (isset($input['question'])) {
             $question = trim($input['question']);
             if (empty($question)) {
-                throw new GraphQlInputException(__('FAQ "question" cannot be empty or whitespace.'));
+                $errors[] = [
+                    'message' => __('FAQ "question" cannot be empty or whitespace.'),
+                    'code' => 'EMPTY_FIELD',
+                    'field' => 'question'
+                ];
+            } elseif (mb_strlen($question) > 1000) {
+                $errors[] = [
+                    'message' => __('FAQ "question" must not exceed 1000 characters.'),
+                    'code' => 'MAX_LENGTH_EXCEEDED',
+                    'field' => 'question'
+                ];
+            } else {
+                $faq->setQuestion($question);
             }
-            if (mb_strlen($question) > 1000) {
-                throw new GraphQlInputException(__('FAQ "question" must not exceed 1000 characters.'));
-            }
-            $faq->setQuestion($question);
         }
 
         if (isset($input['answer'])) {
             $answer = trim($input['answer']);
             if (empty($answer)) {
-                throw new GraphQlInputException(__('FAQ "answer" cannot be empty or whitespace.'));
+                $errors[] = [
+                    'message' => __('FAQ "answer" cannot be empty or whitespace.'),
+                    'code' => 'EMPTY_FIELD',
+                    'field' => 'answer'
+                ];
+            } elseif (mb_strlen($answer) > 5000) {
+                $errors[] = [
+                    'message' => __('FAQ "answer" must not exceed 5000 characters.'),
+                    'code' => 'MAX_LENGTH_EXCEEDED',
+                    'field' => 'answer'
+                ];
+            } else {
+                $faq->setAnswer($answer);
             }
-            if (mb_strlen($answer) > 5000) {
-                throw new GraphQlInputException(__('FAQ "answer" must not exceed 5000 characters.'));
-            }
-            $faq->setAnswer($answer);
         }
 
         if (isset($input['category'])) {
@@ -92,13 +133,23 @@ class UpdateFaq implements ResolverInterface
 
         if (isset($input['sort_order'])) {
             if ((int)$input['sort_order'] < 0) {
-                throw new GraphQlInputException(__('FAQ "sort_order" must be a non-negative number.'));
+                $errors[] = [
+                    'message' => __('FAQ "sort_order" must be a non-negative number.'),
+                    'code' => 'INVALID_SORT_ORDER',
+                    'field' => 'sort_order'
+                ];
+            } else {
+                $faq->setSortOrder((string)$input['sort_order']);
             }
-            $faq->setSortOrder((string)$input['sort_order']);
         }
 
         if (isset($input['is_active'])) {
             $faq->setIsActive($input['is_active'] ? '1' : '0');
+        }
+
+        // Return errors if validation failed
+        if (!empty($errors)) {
+            return ['faq' => null, 'user_errors' => $errors];
         }
 
         try {
@@ -114,10 +165,19 @@ class UpdateFaq implements ResolverInterface
                     'sort_order' => (int)$savedFaq->getSortOrder(),
                     'is_active'  => (bool)$savedFaq->getIsActive(),
                 ],
-                'message' => 'FAQ updated successfully.',
+                'user_errors' => [],
             ];
         } catch (LocalizedException $e) {
-            throw new GraphQlInputException(__('Could not update FAQ: %1', $e->getMessage()));
+            return [
+                'faq' => null,
+                'user_errors' => [
+                    [
+                        'message' => __('Could not update FAQ: %1', $e->getMessage()),
+                        'code' => 'SAVE_ERROR',
+                        'field' => null
+                    ]
+                ],
+            ];
         }
     }
 }
