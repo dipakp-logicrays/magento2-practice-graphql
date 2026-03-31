@@ -47,6 +47,7 @@ Table name: `mage_practicegraphql_faq`
 
 - [Docs/schemas-and-types.md](Docs/schemas-and-types.md) — Learn all GraphQL schema concepts (Types, Enums, Interfaces, Unions, Input Types, Directives, etc.)
 - [Docs/graphql-api-guide.md](Docs/graphql-api-guide.md) — Complete API guide with query/mutation examples, aliases, fragments, variables, and directives
+- [Docs/interview-questions.md](Docs/interview-questions.md) — 35 Magento 2 GraphQL interview questions & answers (Beginner to Advanced)
 
 ## Reference Links
 
