@@ -15,21 +15,6 @@ enum FaqCategoryEnum @doc(description: "FAQ category values") {
     technical
 }
 
-# Fields available for sorting FAQs
-enum FaqSortFieldEnum @doc(description: "Fields available for sorting FAQs") {
-    faq_id
-    title
-    category
-    sort_order
-    is_active
-}
-
-# Sort direction
-enum SortOrderEnum @doc(description: "Sort direction") {
-    ASC
-    DESC
-}
-
 # Error codes for FAQ operations
 enum FaqErrorCode @doc(description: "A list of possible error codes for FAQ operations") {
     VALIDATION_ERROR
@@ -50,6 +35,26 @@ type FaqUserInputError @doc(description: "Contains details about an error encoun
     field: String @doc(description: "The field name that caused the error, if applicable")
 }
 
+# Filter for FAQ attributes (uses Magento core filter types)
+input FaqFilterInput @doc(description: "Defines the filters to be used for FAQ search.") {
+    faq_id: FilterEqualTypeInput @doc(description: "Filter by FAQ ID using eq or in operator.")
+    title: FilterMatchTypeInput @doc(description: "Filter by FAQ title using match operator.")
+    question: FilterMatchTypeInput @doc(description: "Filter by FAQ question using match operator.")
+    answer: FilterMatchTypeInput @doc(description: "Filter by FAQ answer using match operator.")
+    category: FilterEqualTypeInput @doc(description: "Filter by category using eq or in operator.")
+    is_active: FilterEqualTypeInput @doc(description: "Filter by active status. Use eq 1 for active, eq 0 for inactive. Default shows only active FAQs.")
+    sort_order: FilterRangeTypeInput @doc(description: "Filter by sort order range using from and to operators.")
+}
+
+# Sort fields for FAQ list
+input FaqSortInput @doc(description: "Specifies the field and direction to use for sorting FAQ results.") {
+    faq_id: SortEnum @doc(description: "Sort by FAQ ID")
+    title: SortEnum @doc(description: "Sort by title")
+    category: SortEnum @doc(description: "Sort by category")
+    sort_order: SortEnum @doc(description: "Sort by display order")
+    is_active: SortEnum @doc(description: "Sort by active status")
+}
+
 # Queries: Get single FAQ by ID and list of FAQs with filters
 type Query {
     getFaq(
@@ -60,16 +65,13 @@ type Query {
     @cache(cacheIdentity: "Mage\\PracticeGraphql\\Model\\Resolver\\GetFaq\\Identity")
 
     getFaqList(
-        search: String @doc(description: "Search keyword to filter FAQs by title")
-        category: FaqCategoryEnum @doc(description: "Filter by category")
-        is_active: Boolean @doc(description: "Filter by active status. Default: true (only active FAQs). Pass false to get inactive FAQs.")
+        filter: FaqFilterInput @doc(description: "Identifies which FAQ attributes to search for and return.")
+        sort: FaqSortInput @doc(description: "Specifies which attributes to sort on, and sort order.")
         pageSize: Int = 10 @doc(description: "Number of items per page")
         currentPage: Int = 1 @doc(description: "Current page number")
-        sortField: FaqSortFieldEnum = sort_order @doc(description: "Field to sort by")
-        sortOrder: SortOrderEnum = ASC @doc(description: "Sort direction")
     ): FaqList
     @resolver(class: "Mage\\PracticeGraphql\\Model\\Resolver\\GetFaqList")
-    @doc(description: "Get list of FAQs with filters, search, and pagination")
+    @doc(description: "Get list of FAQs with filters, sorting, and pagination")
     @cache(cacheIdentity: "Mage\\PracticeGraphql\\Model\\Resolver\\GetFaqList\\Identity")
 }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace Mage\PracticeGraphql\Model\Resolver;
 
 use Mage\PracticeGraphql\Api\FaqRepositoryInterface;
+use Magento\Framework\Api\FilterBuilder;
+use Magento\Framework\Api\Search\FilterGroupBuilder;
 use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Framework\Api\SortOrderBuilder;
 use Magento\Framework\GraphQl\Config\Element\Field;
@@ -16,15 +18,21 @@ class GetFaqList implements ResolverInterface
     private FaqRepositoryInterface $faqRepository;
     private SearchCriteriaBuilder $searchCriteriaBuilder;
     private SortOrderBuilder $sortOrderBuilder;
+    private FilterBuilder $filterBuilder;
+    private FilterGroupBuilder $filterGroupBuilder;
 
     public function __construct(
         FaqRepositoryInterface $faqRepository,
         SearchCriteriaBuilder $searchCriteriaBuilder,
-        SortOrderBuilder $sortOrderBuilder
+        SortOrderBuilder $sortOrderBuilder,
+        FilterBuilder $filterBuilder,
+        FilterGroupBuilder $filterGroupBuilder
     ) {
         $this->faqRepository = $faqRepository;
         $this->searchCriteriaBuilder = $searchCriteriaBuilder;
         $this->sortOrderBuilder = $sortOrderBuilder;
+        $this->filterBuilder = $filterBuilder;
+        $this->filterGroupBuilder = $filterGroupBuilder;
     }
 
     public function resolve(
@@ -44,35 +52,8 @@ class GetFaqList implements ResolverInterface
             throw new GraphQlInputException(__('currentPage must be greater than 0.'));
         }
 
-        // Apply is_active filter
-        // Default: show only active FAQs
-        // If user explicitly passes is_active: false, show inactive FAQs
-        // If user explicitly passes is_active: true, show active FAQs
-        if (isset($args['is_active'])) {
-            $this->searchCriteriaBuilder->addFilter('is_active', $args['is_active'] ? 1 : 0);
-        } else {
-            $this->searchCriteriaBuilder->addFilter('is_active', 1);
-        }
-
-        // Apply category filter
-        if (isset($args['category'])) {
-            $this->searchCriteriaBuilder->addFilter('category', $args['category']);
-        }
-
-        // Apply search/keyword filter (searches in title, question, and answer)
-        if (isset($args['search']) && trim($args['search']) !== '') {
-            $searchTerm = trim($args['search']);
-            $this->searchCriteriaBuilder->addFilter('title', '%' . $searchTerm . '%', 'like');
-        }
-
-        // Apply sorting
-        $sortField = $args['sortField'] ?? 'sort_order';
-        $sortDirection = $args['sortOrder'] ?? 'ASC';
-        $sortOrder = $this->sortOrderBuilder
-            ->setField($sortField)
-            ->setDirection($sortDirection)
-            ->create();
-        $this->searchCriteriaBuilder->addSortOrder($sortOrder);
+        $this->applyFilters($args['filter'] ?? []);
+        $this->applySorting($args['sort'] ?? []);
 
         // Apply pagination
         $this->searchCriteriaBuilder->setPageSize($pageSize);
@@ -106,5 +87,83 @@ class GetFaqList implements ResolverInterface
                 'total_pages'  => $totalPages,
             ],
         ];
+    }
+
+    /**
+     * Apply filters from FaqFilterInput
+     *
+     * Supports Magento core filter patterns:
+     * - FilterEqualTypeInput: eq (exact match), in (match any in list)
+     * - FilterMatchTypeInput: match (LIKE search)
+     * - FilterRangeTypeInput: from/to (range filter)
+     */
+    private function applyFilters(array $filters): void
+    {
+        // Default: show only active FAQs if is_active filter not provided
+        if (!isset($filters['is_active'])) {
+            $this->searchCriteriaBuilder->addFilter('is_active', 1);
+        }
+
+        foreach ($filters as $fieldName => $condition) {
+            if (!is_array($condition)) {
+                continue;
+            }
+
+            // FilterEqualTypeInput: eq
+            if (isset($condition['eq'])) {
+                $this->searchCriteriaBuilder->addFilter($fieldName, $condition['eq']);
+                continue;
+            }
+
+            // FilterEqualTypeInput: in
+            if (isset($condition['in'])) {
+                $this->searchCriteriaBuilder->addFilter($fieldName, $condition['in'], 'in');
+                continue;
+            }
+
+            // FilterMatchTypeInput: match (LIKE search)
+            if (isset($condition['match'])) {
+                $this->searchCriteriaBuilder->addFilter(
+                    $fieldName,
+                    '%' . $condition['match'] . '%',
+                    'like'
+                );
+                continue;
+            }
+
+            // FilterRangeTypeInput: from/to
+            if (isset($condition['from'])) {
+                $this->searchCriteriaBuilder->addFilter($fieldName, $condition['from'], 'gteq');
+            }
+            if (isset($condition['to'])) {
+                $this->searchCriteriaBuilder->addFilter($fieldName, $condition['to'], 'lteq');
+            }
+        }
+    }
+
+    /**
+     * Apply sorting from FaqSortInput
+     *
+     * Uses Magento core SortEnum (ASC/DESC)
+     */
+    private function applySorting(array $sort): void
+    {
+        if (empty($sort)) {
+            // Default sort by sort_order ASC
+            $sortOrder = $this->sortOrderBuilder
+                ->setField('sort_order')
+                ->setDirection('ASC')
+                ->create();
+            $this->searchCriteriaBuilder->addSortOrder($sortOrder);
+            return;
+        }
+
+        foreach ($sort as $fieldName => $direction) {
+            $sortOrder = $this->sortOrderBuilder
+                ->setField($fieldName)
+                ->setDirection($direction)
+                ->create();
+            $this->searchCriteriaBuilder->addSortOrder($sortOrder);
+        }
     }
 }

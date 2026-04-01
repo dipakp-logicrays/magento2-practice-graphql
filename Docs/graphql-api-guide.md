@@ -59,17 +59,25 @@ Allowed category values:
 shipping | returns | payment | account | products | support | loyalty | general | legal | technical
 ```
 
-### FaqSortFieldEnum
-Fields you can sort by:
+### FaqErrorCode
+Error codes returned in mutation `user_errors`:
 ```
-faq_id | title | category | sort_order | is_active
+VALIDATION_ERROR | NOT_FOUND | EMPTY_FIELD | MAX_LENGTH_EXCEEDED | INVALID_ID | INVALID_SORT_ORDER | SAVE_ERROR | DELETE_ERROR | UNDEFINED
 ```
 
-### SortOrderEnum
-Sort direction:
+### SortEnum (Magento Core)
+Sort direction (provided by Magento core, reused in our FaqSortInput):
 ```
 ASC | DESC
 ```
+
+### Core Filter Types (Magento Core — reused in FaqFilterInput)
+
+| Filter Type | Operators | Purpose |
+|---|---|---|
+| `FilterEqualTypeInput` | `eq`, `in` | Exact match or match any from list |
+| `FilterMatchTypeInput` | `match` | Fuzzy/LIKE search |
+| `FilterRangeTypeInput` | `from`, `to` | Range filter (numbers, dates) |
 
 ---
 
@@ -164,21 +172,40 @@ curl -X POST https://your-magento-domain.com/graphql \
 
 ## 2. getFaqList - Get FAQ List (with Filters, Pagination, Sorting)
 
-Returns a paginated list of FAQs with optional filters and sorting.
+Returns a paginated list of FAQs with optional filters and sorting. Uses Magento core `FilterEqualTypeInput`, `FilterMatchTypeInput`, and `FilterRangeTypeInput` patterns.
 
 ### Arguments
 
-| Argument    | Type              | Default      | Description              |
-|-------------|-------------------|--------------|--------------------------|
-| category    | FaqCategoryEnum   | (none)       | Filter by category       |
-| is_active   | Boolean           | true         | Filter by active status. Default returns only active FAQs. Pass `false` to get inactive FAQs. |
-| search      | String            | (none)       | Search keyword to filter FAQs by title |
-| pageSize    | Int               | 10           | Items per page           |
-| currentPage | Int               | 1            | Page number              |
-| sortField   | FaqSortFieldEnum  | sort_order   | Field to sort by         |
-| sortOrder   | SortOrderEnum     | ASC          | Sort direction           |
+| Argument    | Type           | Default | Description              |
+|-------------|----------------|---------|--------------------------|
+| filter      | FaqFilterInput | (none)  | Filter FAQs by attributes (see filter options below) |
+| sort        | FaqSortInput   | (none)  | Sort results by field and direction |
+| pageSize    | Int            | 10      | Items per page           |
+| currentPage | Int            | 1       | Page number              |
 
-### Example 1: Get All FAQs (Default)
+### Filter Options (FaqFilterInput)
+
+| Field      | Filter Type          | Operators | Description |
+|------------|---------------------|-----------|-------------|
+| faq_id     | FilterEqualTypeInput | eq, in    | Filter by FAQ ID |
+| title      | FilterMatchTypeInput | match     | Search in FAQ title (LIKE) |
+| question   | FilterMatchTypeInput | match     | Search in FAQ question (LIKE) |
+| answer     | FilterMatchTypeInput | match     | Search in FAQ answer (LIKE) |
+| category   | FilterEqualTypeInput | eq, in    | Filter by category (exact match or list) |
+| is_active  | FilterEqualTypeInput | eq        | Filter by active status (1=active, 0=inactive). Default: active only |
+| sort_order | FilterRangeTypeInput | from, to  | Filter by sort order range |
+
+### Sort Options (FaqSortInput)
+
+| Field      | Type     | Description |
+|------------|----------|-------------|
+| faq_id     | SortEnum | Sort by FAQ ID (ASC/DESC) |
+| title      | SortEnum | Sort by title |
+| category   | SortEnum | Sort by category |
+| sort_order | SortEnum | Sort by display order |
+| is_active  | SortEnum | Sort by active status |
+
+### Example 1: Get All FAQs (Default — active only)
 
 ```graphql
 {
@@ -202,11 +229,11 @@ Returns a paginated list of FAQs with optional filters and sorting.
 }
 ```
 
-### Example 2: Filter by Category
+### Example 2: Filter by Category (eq — exact match)
 
 ```graphql
 {
-  getFaqList(category: shipping) {
+  getFaqList(filter: { category: { eq: "shipping" } }) {
     items {
       faq_id
       title
@@ -218,31 +245,11 @@ Returns a paginated list of FAQs with optional filters and sorting.
 }
 ```
 
-### Example 3: Filter Active FAQs + Pagination
+### Example 3: Filter by Multiple Categories (in — match any)
 
 ```graphql
 {
-  getFaqList(is_active: true, pageSize: 5, currentPage: 2) {
-    items {
-      faq_id
-      title
-      category
-    }
-    total_count
-    page_info {
-      page_size
-      current_page
-      total_pages
-    }
-  }
-}
-```
-
-### Example 4: Sort by Title Descending
-
-```graphql
-{
-  getFaqList(sortField: title, sortOrder: DESC, pageSize: 5) {
+  getFaqList(filter: { category: { in: ["shipping", "payment", "returns"] } }) {
     items {
       faq_id
       title
@@ -253,18 +260,11 @@ Returns a paginated list of FAQs with optional filters and sorting.
 }
 ```
 
-### Example 5: Filter by Category + Sort + Pagination
+### Example 4: Search Title by Keyword (match — LIKE search)
 
 ```graphql
 {
-  getFaqList(
-    category: payment
-    is_active: true
-    sortField: sort_order
-    sortOrder: ASC
-    pageSize: 3
-    currentPage: 1
-  ) {
+  getFaqList(filter: { title: { match: "shipping" } }) {
     items {
       faq_id
       title
@@ -272,22 +272,47 @@ Returns a paginated list of FAQs with optional filters and sorting.
       answer
     }
     total_count
-    page_info {
-      page_size
-      current_page
-      total_pages
-    }
   }
 }
 ```
 
-### Example 6: Get Inactive FAQs
-
-By default, `getFaqList` returns **only active FAQs**. To get inactive FAQs, pass `is_active: false`:
+### Example 5: Search in Question and Answer
 
 ```graphql
 {
-  getFaqList(is_active: false) {
+  getFaqList(filter: { question: { match: "how" } }) {
+    items {
+      faq_id
+      title
+      question
+    }
+    total_count
+  }
+}
+```
+
+### Example 6: Filter by Sort Order Range (from/to)
+
+```graphql
+{
+  getFaqList(filter: { sort_order: { from: "1", to: "10" } }) {
+    items {
+      faq_id
+      title
+      sort_order
+    }
+    total_count
+  }
+}
+```
+
+### Example 7: Get Inactive FAQs
+
+By default, `getFaqList` returns **only active FAQs**. To get inactive FAQs:
+
+```graphql
+{
+  getFaqList(filter: { is_active: { eq: "0" } }) {
     items {
       faq_id
       title
@@ -298,31 +323,56 @@ By default, `getFaqList` returns **only active FAQs**. To get inactive FAQs, pas
 }
 ```
 
-### Example 7: Search FAQs by Keyword
+### Example 8: Sort by Title Descending
 
 ```graphql
 {
-  getFaqList(search: "shipping") {
+  getFaqList(sort: { title: DESC }, pageSize: 5) {
     items {
       faq_id
       title
-      question
-      answer
+      category
     }
     total_count
   }
 }
 ```
 
-### Example 8: Search + Category + Pagination
+### Example 9: Multiple Sorts (Title ASC, then Sort Order ASC)
 
 ```graphql
 {
-  getFaqList(search: "how", category: account, pageSize: 5) {
+  getFaqList(sort: { category: ASC, sort_order: ASC }) {
+    items {
+      faq_id
+      title
+      category
+      sort_order
+    }
+    total_count
+  }
+}
+```
+
+### Example 10: Combined — Filter + Sort + Pagination
+
+```graphql
+{
+  getFaqList(
+    filter: {
+      category: { in: ["shipping", "payment"] }
+      title: { match: "free" }
+    }
+    sort: { sort_order: ASC }
+    pageSize: 5
+    currentPage: 1
+  ) {
     items {
       faq_id
       title
       question
+      answer
+      category
     }
     total_count
     page_info {
@@ -334,13 +384,43 @@ By default, `getFaqList` returns **only active FAQs**. To get inactive FAQs, pas
 }
 ```
 
+### Example 11: Get FAQ by Specific ID
+
+```graphql
+{
+  getFaqList(filter: { faq_id: { eq: "5" } }) {
+    items {
+      faq_id
+      title
+      question
+      answer
+    }
+  }
+}
+```
+
+### Example 12: Get Multiple FAQs by IDs
+
+```graphql
+{
+  getFaqList(filter: { faq_id: { in: ["1", "5", "10", "25"] } }) {
+    items {
+      faq_id
+      title
+      category
+    }
+    total_count
+  }
+}
+```
+
 ### cURL Example
 
 ```bash
 curl -X POST https://your-magento-domain.com/graphql \
   -H "Content-Type: application/json" \
   -d '{
-    "query": "{ getFaqList(category: shipping, is_active: true, pageSize: 5) { items { faq_id title question answer } total_count page_info { page_size current_page total_pages } } }"
+    "query": "{ getFaqList(filter: { category: { eq: \"shipping\" } }, sort: { sort_order: ASC }, pageSize: 5) { items { faq_id title question answer } total_count page_info { page_size current_page total_pages } } }"
   }'
 ```
 
@@ -767,81 +847,113 @@ For mutations:
 
 ```json
 {
-  "query": "mutation { createFaq(input: { title: \"New FAQ\", question: \"How?\", answer: \"Like this.\", category: general }) { faq { faq_id title } message } }"
+  "query": "mutation { createFaq(input: { title: \"New FAQ\", question: \"How?\", answer: \"Like this.\", category: general }) { faq { faq_id title } user_errors { message code field } } }"
 }
 ```
 
 ---
 
-# STEP 10: SEARCH/KEYWORD QUERY
+# STEP 10: CUSTOM FILTER INPUT TYPES (Magento Core Pattern)
 
 ---
 
-## Search FAQs by Keyword
+## What are Custom Filter Input Types?
 
-The `getFaqList` query supports a `search` argument that searches FAQs by title.
+Magento core defines reusable filter types in `vendor/magento/module-graph-ql/etc/schema.graphqls` that all modules can use:
 
-### Example 1: Basic Search
+| Filter Type | Operators | Purpose |
+|---|---|---|
+| `FilterEqualTypeInput` | `eq`, `in` | Exact match or match any from list |
+| `FilterMatchTypeInput` | `match` | Fuzzy/LIKE search |
+| `FilterRangeTypeInput` | `from`, `to` | Range filter (numbers, dates) |
+
+Our FAQ module uses all three in `FaqFilterInput`:
 
 ```graphql
+# How Magento core defines them (already available, no need to define)
+input FilterEqualTypeInput { eq: String, in: [String] }
+input FilterMatchTypeInput { match: String }
+input FilterRangeTypeInput { from: String, to: String }
+
+# Our module uses them in FaqFilterInput
+input FaqFilterInput {
+    faq_id: FilterEqualTypeInput      # { eq: "1" } or { in: ["1","2"] }
+    title: FilterMatchTypeInput       # { match: "shipping" }
+    question: FilterMatchTypeInput    # { match: "how" }
+    answer: FilterMatchTypeInput      # { match: "return" }
+    category: FilterEqualTypeInput    # { eq: "shipping" } or { in: ["shipping","payment"] }
+    is_active: FilterEqualTypeInput   # { eq: "1" } or { eq: "0" }
+    sort_order: FilterRangeTypeInput  # { from: "1", to: "10" }
+}
+```
+
+## Filter Examples
+
+### eq — Exact Match
+```graphql
+{ getFaqList(filter: { category: { eq: "shipping" } }) { items { title } total_count } }
+```
+
+### in — Match Any from List
+```graphql
+{ getFaqList(filter: { category: { in: ["shipping", "payment", "returns"] } }) { items { title category } total_count } }
+```
+
+### match — LIKE Search (fuzzy)
+```graphql
+{ getFaqList(filter: { title: { match: "shipping" } }) { items { title } total_count } }
+```
+
+### from/to — Range Filter
+```graphql
+{ getFaqList(filter: { sort_order: { from: "1", to: "10" } }) { items { title sort_order } total_count } }
+```
+
+### Combined Filters (AND logic)
+```graphql
 {
-  getFaqList(search: "shipping") {
-    items {
-      faq_id
-      title
-      question
-      answer
-      category
+  getFaqList(
+    filter: {
+      category: { in: ["shipping", "payment"] }
+      title: { match: "free" }
+      is_active: { eq: "1" }
     }
+    sort: { sort_order: ASC }
+    pageSize: 5
+  ) {
+    items { faq_id title category }
     total_count
   }
 }
 ```
 
-### Example 2: Search + Category Filter
+## Sort Examples (FaqSortInput)
+
+Uses Magento core `SortEnum` (ASC/DESC):
 
 ```graphql
-{
-  getFaqList(search: "free", category: shipping) {
-    items {
-      faq_id
-      title
-      question
-    }
-    total_count
-  }
-}
+# Sort by single field
+{ getFaqList(sort: { title: ASC }) { items { title } } }
+
+# Sort by multiple fields
+{ getFaqList(sort: { category: ASC, sort_order: ASC }) { items { title category sort_order } } }
 ```
 
-### Example 3: Search + Pagination
+## Comparison: Old vs New Pattern
 
-```graphql
-{
-  getFaqList(search: "how", pageSize: 5, currentPage: 1) {
-    items {
-      faq_id
-      title
-      question
-    }
-    total_count
-    page_info {
-      page_size
-      current_page
-      total_pages
-    }
-  }
-}
-```
-
-### cURL Example
-
-```bash
-curl -X POST https://your-magento-domain.com/graphql \
-  -H "Content-Type: application/json" \
-  -d '{
-    "query": "{ getFaqList(search: \"shipping\") { items { faq_id title question answer } total_count } }"
-  }'
-```
+| Feature | Old Pattern | New Pattern (Magento Core) |
+|---|---|---|
+| Category filter | `category: shipping` | `filter: { category: { eq: "shipping" } }` |
+| Multiple categories | Not supported | `filter: { category: { in: ["shipping","payment"] } }` |
+| Search | `search: "keyword"` | `filter: { title: { match: "keyword" } }` |
+| Search in question | Not supported | `filter: { question: { match: "keyword" } }` |
+| Search in answer | Not supported | `filter: { answer: { match: "keyword" } }` |
+| Active filter | `is_active: true` | `filter: { is_active: { eq: "1" } }` |
+| Sort | `sortField: title, sortOrder: DESC` | `sort: { title: DESC }` |
+| Multiple sorts | Not supported | `sort: { category: ASC, sort_order: ASC }` |
+| Range filter | Not supported | `filter: { sort_order: { from: "1", to: "10" } }` |
+| Filter by ID | Not supported | `filter: { faq_id: { eq: "5" } }` |
+| Filter by multiple IDs | Not supported | `filter: { faq_id: { in: ["1","5","10"] } }` |
 
 ---
 
@@ -1112,7 +1224,7 @@ Aliases let you rename the result of a field. This is useful when you want to ca
 
 ```graphql
 {
-  shippingFaqs: getFaqList(category: shipping) {
+  shippingFaqs: getFaqList(filter: { category: { eq: "shipping" } }) {
     items {
       faq_id
       title
@@ -1120,7 +1232,7 @@ Aliases let you rename the result of a field. This is useful when you want to ca
     }
     total_count
   }
-  paymentFaqs: getFaqList(category: payment) {
+  paymentFaqs: getFaqList(filter: { category: { eq: "payment" } }) {
     items {
       faq_id
       title
@@ -1192,7 +1304,7 @@ fragment FragmentName on TypeName {
 **Without fragment (repetitive):**
 ```graphql
 {
-  shippingFaqs: getFaqList(category: shipping) {
+  shippingFaqs: getFaqList(filter: { category: { eq: "shipping" } }) {
     items {
       faq_id
       title
@@ -1203,7 +1315,7 @@ fragment FragmentName on TypeName {
     }
     total_count
   }
-  paymentFaqs: getFaqList(category: payment) {
+  paymentFaqs: getFaqList(filter: { category: { eq: "payment" } }) {
     items {
       faq_id
       title
@@ -1220,13 +1332,13 @@ fragment FragmentName on TypeName {
 **With fragment (clean and reusable):**
 ```graphql
 {
-  shippingFaqs: getFaqList(category: shipping) {
+  shippingFaqs: getFaqList(filter: { category: { eq: "shipping" } }) {
     items {
       ...FaqFields
     }
     total_count
   }
-  paymentFaqs: getFaqList(category: payment) {
+  paymentFaqs: getFaqList(filter: { category: { eq: "payment" } }) {
     items {
       ...FaqFields
     }
@@ -1600,7 +1712,7 @@ query GetFaq($faqId: Int!, $showAnswer: Boolean!) {
 
 ```graphql
 query GetFaqList($hideMeta: Boolean!) {
-  getFaqList(category: shipping) {
+  getFaqList(filter: { category: { eq: "shipping" } }) {
     items {
       faq_id
       title
@@ -1726,7 +1838,7 @@ query GetFaqDashboard(
   $showAnswers: Boolean!
   $hideMeta: Boolean!
 ) {
-  shippingFaqs: getFaqList(category: shipping, pageSize: 3) {
+  shippingFaqs: getFaqList(filter: { category: { eq: "shipping" } }, pageSize: 3) {
     items {
       ...FaqCore
       answer @include(if: $showAnswers)
@@ -1735,7 +1847,7 @@ query GetFaqDashboard(
     }
     total_count
   }
-  paymentFaqs: getFaqList(category: payment, pageSize: 3) {
+  paymentFaqs: getFaqList(filter: { category: { eq: "payment" } }, pageSize: 3) {
     items {
       ...FaqCore
       answer @include(if: $showAnswers)
@@ -1744,7 +1856,7 @@ query GetFaqDashboard(
     }
     total_count
   }
-  supportFaqs: getFaqList(category: support, pageSize: 3) {
+  supportFaqs: getFaqList(filter: { category: { eq: "support" } }, pageSize: 3) {
     items {
       ...FaqCore
       answer @include(if: $showAnswers)
@@ -1790,15 +1902,24 @@ fragment FaqCore on Faq {
 
 ## getFaqList Arguments
 
-| Argument    | Type              | Default      | Description              |
-|-------------|-------------------|--------------|--------------------------|
-| search      | String            | (none)       | Search keyword (searches title) |
-| category    | FaqCategoryEnum   | (none)       | Filter by category       |
-| is_active   | Boolean           | true         | Filter by active status  |
-| pageSize    | Int               | 10           | Items per page           |
-| currentPage | Int               | 1            | Page number              |
-| sortField   | FaqSortFieldEnum  | sort_order   | Field to sort by         |
-| sortOrder   | SortOrderEnum     | ASC          | Sort direction           |
+| Argument    | Type           | Default | Description              |
+|-------------|----------------|---------|--------------------------|
+| filter      | FaqFilterInput | (none)  | Filter by attributes (eq, in, match, from/to) |
+| sort        | FaqSortInput   | (none)  | Sort by field and direction (ASC/DESC) |
+| pageSize    | Int            | 10      | Items per page           |
+| currentPage | Int            | 1       | Page number              |
+
+## FaqFilterInput Fields
+
+| Field      | Filter Type          | Operators | Example |
+|------------|---------------------|-----------|---------|
+| faq_id     | FilterEqualTypeInput | eq, in    | `{ eq: "1" }` or `{ in: ["1","2"] }` |
+| title      | FilterMatchTypeInput | match     | `{ match: "shipping" }` |
+| question   | FilterMatchTypeInput | match     | `{ match: "how" }` |
+| answer     | FilterMatchTypeInput | match     | `{ match: "return" }` |
+| category   | FilterEqualTypeInput | eq, in    | `{ eq: "shipping" }` or `{ in: ["shipping","payment"] }` |
+| is_active  | FilterEqualTypeInput | eq        | `{ eq: "1" }` for active, `{ eq: "0" }` for inactive |
+| sort_order | FilterRangeTypeInput | from, to  | `{ from: "1", to: "10" }` |
 
 ## Response Type Summary
 

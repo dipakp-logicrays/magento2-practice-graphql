@@ -229,12 +229,10 @@ Usage:
 ```graphql
 type Query {
     getFaqList(
-        category: FaqCategoryEnum           ← optional filter
-        is_active: Boolean                  ← optional filter
+        filter: FaqFilterInput              ← optional, uses core filter types
+        sort: FaqSortInput                  ← optional, uses core SortEnum
         pageSize: Int = 10                  ← optional, defaults to 10
         currentPage: Int = 1                ← optional, defaults to 1
-        sortField: FaqSortFieldEnum = sort_order   ← optional, defaults to sort_order
-        sortOrder: SortOrderEnum = ASC      ← optional, defaults to ASC
     ): FaqList
 }
 ```
@@ -244,11 +242,11 @@ Usage:
 # No arguments — uses all defaults
 { getFaqList { items { title } } }
 
-# With category filter
-{ getFaqList(category: shipping) { items { title } } }
+# With category filter (using FilterEqualTypeInput)
+{ getFaqList(filter: { category: { eq: "shipping" } }) { items { title } } }
 
-# With multiple arguments
-{ getFaqList(category: payment, is_active: true, pageSize: 5) { items { title } } }
+# With multiple filters + pagination
+{ getFaqList(filter: { category: { eq: "payment" } }, pageSize: 5) { items { title } } }
 ```
 
 ### Arguments in Mutations
@@ -304,7 +302,7 @@ Every GraphQL schema has **special root types** that serve as entry points:
 ```graphql
 type Query {
     getFaq(id: Int!): Faq
-    getFaqList(category: FaqCategoryEnum, pageSize: Int = 10): FaqList
+    getFaqList(filter: FaqFilterInput, sort: FaqSortInput, pageSize: Int = 10): FaqList
 }
 ```
 
@@ -333,7 +331,7 @@ This means: when someone runs `getFaq`, Magento calls `GetFaq.php` → `resolve(
 ```
 schema.graphqls          →  PHP Resolver Class          →  Database
 getFaq(id: 1)            →  GetFaq::resolve()           →  FaqRepository->get(1)
-getFaqList(category: ..) →  GetFaqList::resolve()       →  FaqRepository->getList()
+getFaqList(filter: ..)   →  GetFaqList::resolve()       →  FaqRepository->getList()
 createFaq(input: ..)     →  CreateFaq::resolve()        →  FaqRepository->save()
 updateFaq(id, input)     →  UpdateFaq::resolve()        →  FaqRepository->save()
 deleteFaq(id: 1)         →  DeleteFaq::resolve()        →  FaqRepository->deleteById(1)
@@ -464,20 +462,24 @@ enum FaqCategoryEnum {
 
 This means: category can ONLY be one of these 10 values. If you try `category: food`, GraphQL rejects it automatically.
 
-### FaqSortFieldEnum
+### FaqErrorCode
 ```graphql
-enum FaqSortFieldEnum {
-    faq_id
-    title
-    category
-    sort_order
-    is_active
+enum FaqErrorCode {
+    VALIDATION_ERROR
+    NOT_FOUND
+    EMPTY_FIELD
+    MAX_LENGTH_EXCEEDED
+    INVALID_ID
+    INVALID_SORT_ORDER
+    SAVE_ERROR
+    DELETE_ERROR
+    UNDEFINED
 }
 ```
 
-### SortOrderEnum
+### SortEnum (Magento Core — reused, not defined by us)
 ```graphql
-enum SortOrderEnum {
+enum SortEnum {
     ASC
     DESC
 }
@@ -485,14 +487,13 @@ enum SortOrderEnum {
 
 ## How enums are used
 
-### In queries (as arguments)
+### In queries (as filter arguments)
 ```graphql
 # ✅ Valid — "shipping" is a valid FaqCategoryEnum value
-{ getFaqList(category: shipping) { items { title } } }
+{ getFaqList(filter: { category: { eq: "shipping" } }) { items { title } } }
 
-# ❌ Invalid — "food" is NOT in the enum
-{ getFaqList(category: food) { items { title } } }
-# Error: Value "food" does not exist in "FaqCategoryEnum" enum.
+# ❌ Invalid — "food" is NOT in the enum (when used in CreateFaqInput)
+# GraphQL auto-rejects invalid enum values in mutations
 ```
 
 ### In mutations (as input fields)
@@ -1046,7 +1047,7 @@ Variables: `{ "id": 1, "showAnswer": false }` → excludes answer from response
 ### @skip — Hide field when condition is true
 ```graphql
 query GetFaqList($hideMeta: Boolean!) {
-  getFaqList(category: shipping) {
+  getFaqList(filter: { category: { eq: "shipping" } }) {
     items {
       title
       question

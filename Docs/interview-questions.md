@@ -201,7 +201,7 @@ There are **two approaches** to error handling in Magento 2 GraphQL:
 
 - Aliases let you **rename the result** of a field in the response to avoid naming conflicts
 - They are required when you call the **same query multiple times** with different arguments in a single request
-- Syntax: `aliasName: queryName(args) { fields }` — e.g., `shippingFaqs: getFaqList(category: shipping) { items { title } }`
+- Syntax: `aliasName: queryName(args) { fields }` — e.g., `shippingFaqs: getFaqList(filter: { category: { eq: "shipping" } }) { items { title } }`
 - Without aliases, two calls to `getFaqList` would create duplicate keys in the JSON response, which is invalid
 - The alias only affects the **response key name** — it doesn't change anything on the server side
 
@@ -527,7 +527,7 @@ There are **two approaches** to error handling in Magento 2 GraphQL:
   ```
 - In custom modules like our FAQ module, you can implement similar filtering:
   ```graphql
-  { getFaqList(category: shipping, is_active: true, search: "free", pageSize: 5) { items { title question } total_count } }
+  { getFaqList(filter: { category: { eq: "shipping" }, title: { match: "free" } }, pageSize: 5) { items { title question } total_count } }
   ```
 
 ---
@@ -547,7 +547,7 @@ There are **two approaches** to error handling in Magento 2 GraphQL:
   { products(search: "shirt", sort: { relevance: DESC }) { items { name } } }
   ```
 - In custom modules, sorting is implemented via `SearchCriteriaBuilder` and `SortOrderBuilder` in the resolver
-- Our FAQ module supports sorting via enum: `{ getFaqList(sortField: title, sortOrder: DESC) { items { title category } } }`
+- Our FAQ module supports sorting via FaqSortInput: `{ getFaqList(sort: { title: DESC }) { items { title category } } }`
 
 ---
 
